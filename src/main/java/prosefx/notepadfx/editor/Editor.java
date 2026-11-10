@@ -81,6 +81,12 @@ public interface Editor {
 
     default boolean stopSpeech() { return false; }
 
+    /** After a dictation: go through the suggested changes (Down, Up, Enter accepts, Delete rejects, Esc leaves), or out of them; false where there are none. */
+    default boolean review() { return false; }
+
+    /** A panel to show beside the editor (the suggested changes), or null. It hides itself when it has nothing to show. */
+    default Node side() { return null; }
+
     /** Next (direction > 0) or previous comment (a paragraph or line starting `>>`), wrapping around; false when there is none. */
     default boolean comment(int direction) { return false; }
 

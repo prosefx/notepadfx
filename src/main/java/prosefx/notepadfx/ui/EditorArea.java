@@ -50,7 +50,8 @@ final class EditorArea {
         ed.zoomChanges().addListener(onEditorZoom);
         d.dirty.addListener(onDirty);
         title();
-        host.getChildren().setAll(ed.node());
+        var side = ed.side();
+        host.getChildren().setAll(side == null ? ed.node() : new BorderPane(ed.node(), null, side, null, null));
         bar.editorToolbar(ed.toolbar());
         Platform.runLater(ed::focus);
     }
