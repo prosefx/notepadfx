@@ -36,10 +36,16 @@ public final class Windows {
         var fresh = files.isEmpty() || args.contains("--new-window") ? newWindow() : null;
         for (var f : files) {
             var was = Docs.find(f).isPresent();
-            if (fresh != null && !Files.isDirectory(f)) { remember(f); fresh.show(Docs.of(f)); } else open(f);
+            if (fresh != null && !Files.isDirectory(f)) { remember(f); intoWindow(Docs.of(f), fresh); } else open(f);
             AgentOpen.after(f.toAbsolutePath().normalize(), was, args);
         }
         target().stage.toFront();
+    }
+
+    /** A document goes into this window; one already open in another window moves (as a torn-off tab does), so no document is ever in two windows at once. */
+    static void intoWindow(Doc d, MainWindow to) {
+        var owner = windowOf(d);
+        if (owner != null && owner != to) move(d, to, -1); else to.show(d);
     }
 
     static MainWindow target() { return focused != null && ALL.contains(focused) ? focused : ALL.getLast(); }

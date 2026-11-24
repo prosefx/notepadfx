@@ -70,6 +70,24 @@ class OpenFileTest {
         fx(() -> { Windows.session.lineNumbers(false); return null; });
     }
 
+    /** --new-window with a file already open elsewhere moves its tab there: one document is never in two windows. */
+    @Test void aNewWindowTakesAnOpenFileInsteadOfSharingIt(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var p = dir.resolve("shared.md");
+        var keep = dir.resolve("keep.md");
+        Files.writeString(p, "text\n");
+        Files.writeString(keep, "stays\n");
+        fx(() -> { Windows.open(keep); Windows.open(p); return null; });
+        settle();
+        var d = fx(() -> w.active.get());
+        fx(() -> { Windows.handle(java.util.List.of("--new-window", p.toString())); return null; });
+        settle();
+        var fresh = fx(() -> Windows.windowOf(d));
+        assertNotSame(w, fresh, "the file is in the new window");
+        assertFalse(fx(() -> w.tabs.contains(d)), "and no longer in the first one");
+        assertEquals(1L, (long) fx(() -> Windows.ALL.stream().filter(x -> x.tabs.contains(d)).count()));
+        fx(() -> { fresh.close(); return null; });
+    }
+
     @Test void aTextFileAndAFileWithAnotherExtensionOpenToo(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
         var t = dir.resolve("a.txt");
         var j = dir.resolve("data.jsonl");
