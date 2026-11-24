@@ -100,7 +100,8 @@ public final class Doc {
         if (unreadable != null) throw new java.io.IOException("not saved: " + name() + " could not be read (" + unreadable + "), so saving would replace the file with this text");
         var t = text();
         var bytes = file().encode(t);
-        if (channel != null) writeThroughLock(bytes); else Files.write(path, bytes);
+        if (channel != null) writeInPlace(channel, bytes);
+        else try (var c = java.nio.channels.FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.WRITE)) { writeInPlace(c, bytes); }
         stamp = stampOf(path);
         loaded.text(t);
         differsFromFile.set(false);
@@ -146,13 +147,18 @@ public final class Doc {
         lockedProperty.set(false);
     }
 
-    /** The new bytes go in before the file is cut to their length, so a reader never meets an empty file. */
-    private void writeThroughLock(byte[] bytes) throws java.io.IOException {
+    /**
+     * The new bytes go in over the old ones before the file is cut to their length, so a reader (a sync client, another
+     * editor) never meets an empty file, which truncating first and then writing allowed. Written in place, not as a new
+     * file moved over the old one: the file keeps its identity, which a synced drive tracks, and a program that has it
+     * open does not block the save.
+     */
+    static void writeInPlace(java.nio.channels.FileChannel c, byte[] bytes) throws java.io.IOException {
         var b = java.nio.ByteBuffer.wrap(bytes);
-        channel.position(0);
-        while (b.hasRemaining()) channel.write(b);
-        channel.truncate(bytes.length);
-        channel.force(true);
+        c.position(0);
+        while (b.hasRemaining()) c.write(b);
+        c.truncate(bytes.length);
+        c.force(true);
     }
 
     // ---- the file changed under us (another editor, a script, another tool)
