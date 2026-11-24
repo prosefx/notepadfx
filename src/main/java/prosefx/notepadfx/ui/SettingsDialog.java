@@ -18,10 +18,23 @@ final class SettingsDialog {
         var paras = check("Outline shows paragraphs", s.outlineParagraphs());
         var nav = check("Files panes visible in this window (F7)", w.state.navVisible());
         var toc = check("Outline visible in this window (F8)", w.state.tocVisible());
-        var menuWas = ExplorerMenu.present();
-        var menu = check("\"Open with notepadfx\" in Explorer's right-click menu", menuWas);
-        var assocWas = FileAssoc.present();
-        var assoc = check("Open .md, .markdown and .txt files with notepadfx (Windows asks you to confirm once)", assocWas);
+        // asking the registry runs reg.exe twice: done off the UI thread, the two boxes wait for the answer (null: not known yet)
+        var menu = check("\"Open with notepadfx\" in Explorer's right-click menu (checking...)", false);
+        var assoc = check("Open .md, .markdown and .txt files with notepadfx (Windows asks you to confirm once) (checking...)", false);
+        menu.setDisable(true);
+        assoc.setDisable(true);
+        var was = new Boolean[2];
+        Thread.ofVirtual().start(() -> {
+            var m = ExplorerMenu.present();
+            var a = FileAssoc.present();
+            javafx.application.Platform.runLater(() -> {
+                was[0] = m;
+                was[1] = a;
+                for (var box : java.util.List.of(menu, assoc)) { box.setText(box.getText().replace(" (checking...)", "")); box.setDisable(false); }
+                menu.setSelected(m);
+                assoc.setSelected(a);
+            });
+        });
 
         var editor = new TextField(s.externalEditor());
         editor.setPromptText(ExternalEditor.DEFAULT);
@@ -70,11 +83,16 @@ final class SettingsDialog {
         s.zoom(zoom.getValue() / 100.0).lineNumbers(lines.isSelected())
             .outlineBullets(bullets.isSelected()).outlineParagraphs(paras.isSelected());
         if (themeChanged) Windows.toggleTheme();
-        if (menu.isSelected() != menuWas) { if (menu.isSelected()) ExplorerMenu.add(InstallPath.installedOrRunning()); else ExplorerMenu.remove(); }
-        if (assoc.isSelected() != assocWas) {
-            if (!assoc.isSelected()) FileAssoc.remove();
-            else if (FileAssoc.add(InstallPath.installedOrRunning()) && !FileAssoc.isDefault()) FileAssoc.openDefaultAppsPage();
-        }
+        // registry writes (reg.exe, ie4uinit) off the UI thread too; a box whose state was never read is left alone
+        var wantMenu = was[0] != null && menu.isSelected() != was[0] ? (Boolean) menu.isSelected() : null;
+        var wantAssoc = was[1] != null && assoc.isSelected() != was[1] ? (Boolean) assoc.isSelected() : null;
+        if (wantMenu != null || wantAssoc != null) Thread.ofVirtual().start(() -> {
+            if (wantMenu != null) { if (wantMenu) ExplorerMenu.add(InstallPath.installedOrRunning()); else ExplorerMenu.remove(); }
+            if (wantAssoc != null) {
+                if (!wantAssoc) FileAssoc.remove();
+                else if (FileAssoc.add(InstallPath.installedOrRunning()) && !FileAssoc.isDefault()) FileAssoc.openDefaultAppsPage();
+            }
+        });
         if (nav.isSelected() != w.state.navVisible()) w.toggleNav();
         if (toc.isSelected() != w.state.tocVisible()) w.toggleToc();
         Windows.ALL.forEach(x -> { x.area.reapply(); x.toc.rebuild(); });

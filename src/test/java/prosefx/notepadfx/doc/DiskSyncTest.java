@@ -32,6 +32,29 @@ class DiskSyncTest {
 
     static int n;
 
+    /** The focus check looks at the files off the UI thread and hands over only the changed ones. */
+    @Test void theFocusCheckHandsOverOnlyChangedFiles(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var a = dir.resolve("same.txt");
+        var b = dir.resolve("changed.txt");
+        Files.writeString(a, "a
+");
+        Files.writeString(b, "b
+");
+        var got = new java.util.concurrent.CopyOnWriteArrayList<Path>();
+        var was = DiskWatch.handler;
+        try {
+            fx(() -> { Docs.of(a).editor(); Docs.of(b).editor(); DiskWatch.onChange(d -> got.add(d.path)); return null; });
+            touch(b, "b changed
+");
+            fx(() -> { DiskWatch.checkAll(); return null; });
+            for (var i = 0; i < 100 && got.isEmpty(); i++) Thread.sleep(20);
+            Thread.sleep(100);
+            assertEquals(java.util.List.of(b.toAbsolutePath().normalize()), java.util.List.copyOf(got));
+        } finally {
+            fx(() -> { DiskWatch.onChange(was); Docs.close(Docs.of(a)); Docs.close(Docs.of(b)); return null; });
+        }
+    }
+
     @Test void anUntouchedFileIsTheSame(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
         var p = dir.resolve("a.txt");
         Files.writeString(p, "one\n");

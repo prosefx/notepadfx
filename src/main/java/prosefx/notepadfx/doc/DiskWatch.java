@@ -57,8 +57,18 @@ public final class DiskWatch {
         }
     }
 
-    /** Looks at every open file; for a focus change, and for folders that send no events. */
-    public static void checkAll() { Docs.all().forEach(handler); }
+    /**
+     * Looks at every open file; for a focus change, and for folders that send no events. Each check is a file-system call,
+     * a network round trip on a synced drive, so they run off the UI thread; only the files that did change are handled
+     * there.
+     */
+    public static void checkAll() {
+        var docs = Docs.all();
+        Thread.ofVirtual().name("notepadfx-checkall").start(() -> {
+            var changed = docs.stream().filter(d -> Doc.stampOf(d.path) != d.stamp).toList();
+            if (!changed.isEmpty()) Platform.runLater(() -> changed.forEach(handler));
+        });
+    }
 
     private DiskWatch() {}
 }
