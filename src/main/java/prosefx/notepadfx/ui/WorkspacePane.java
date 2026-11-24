@@ -13,6 +13,10 @@ final class WorkspacePane {
     final TreeView<Path> tree = new TreeView<>(new TreeItem<>());
     final VBox node;
     boolean quiet;
+    /** Kept so that close() can take it off the app-wide list again: it held every closed window, with its documents and editors. */
+    final ListChangeListener<Object> onList = c -> reload();
+
+    void dispose() { Workspaces.LIST.removeListener(onList); }
 
     WorkspacePane(MainWindow w, NavPanel nav) {
         this.w = w;
@@ -23,7 +27,7 @@ final class WorkspacePane {
         tree.getSelectionModel().selectedItemProperty().subscribe(this::chosen);
         tree.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ENTER) chosen(tree.getSelectionModel().getSelectedItem()); });
         tree.setContextMenu(FileMenu.forWorkspaces(w, this));
-        Workspaces.LIST.addListener((ListChangeListener<Object>) c -> reload());
+        Workspaces.LIST.addListener(onList);
         w.tabs.docs().addListener((ListChangeListener<Doc>) c -> reload());
         node = Section.pane(Section.header("Workspaces", Section.tool("+", "Add a workspace folder", this::add)), tree);
         reload();

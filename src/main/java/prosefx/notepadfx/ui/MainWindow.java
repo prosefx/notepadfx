@@ -137,6 +137,7 @@ public final class MainWindow {
 
     void close() {
         snapshot();
+        nav.workspaces.dispose(); // off the app-wide workspace list, so this window can be freed
         Windows.closed(this);
         tabs.docs().forEach(Docs::close);
         stage.close();

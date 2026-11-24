@@ -88,6 +88,22 @@ class OpenFileTest {
         fx(() -> { fresh.close(); return null; });
     }
 
+    /** A closed window is freed with its documents and editors: nothing app-wide keeps holding it. */
+    @Test void aClosedWindowIsFreed(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var p = dir.resolve("gone.md");
+        Files.writeString(p, "text\n");
+        var ref = fx(() -> {
+            var other = Windows.newWindow();
+            other.show(prosefx.notepadfx.doc.Docs.of(p));
+            return new java.lang.ref.WeakReference<>(other);
+        });
+        settle();
+        fx(() -> { ref.get().close(); return null; });
+        settle();
+        for (var i = 0; i < 20 && ref.get() != null; i++) { System.gc(); Thread.sleep(100); fx(() -> null); }
+        assertNull(ref.get(), "the closed window is still held");
+    }
+
     @Test void aTextFileAndAFileWithAnotherExtensionOpenToo(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
         var t = dir.resolve("a.txt");
         var j = dir.resolve("data.jsonl");

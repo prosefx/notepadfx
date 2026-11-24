@@ -135,6 +135,7 @@ public final class Windows {
     }
 
     static void closed(MainWindow w) {
+        if (focused == w) focused = null; // the last focused window must not stay held after it closes
         if (ALL.size() == 1) { persist(); Platform.exit(); return; }
         ALL.remove(w);
         persist();
