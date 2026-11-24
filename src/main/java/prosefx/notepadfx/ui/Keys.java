@@ -30,7 +30,7 @@ final class Keys {
             case W -> Action.CLOSE;
             case O -> Action.OPEN;
             case N -> Action.WINDOW;
-            case R -> e.isShiftDown() ? null : Action.REVIEW; // review the suggested changes after a dictation (Ctrl+R; Shift+F3 also works)
+            case R -> e.isShiftDown() ? null : Action.REVIEW; // review the suggested changes after a dictation (Ctrl+R; Shift+F8 also works)
             default -> null;
         };
     }
