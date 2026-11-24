@@ -74,12 +74,30 @@ public final class Doc {
         return true;
     }
 
+    /**
+     * Why the file could not be read when it was opened, or null. Such a document shows a notice instead of an editor
+     * and refuses to save, because whatever it holds is not the file's text and saving it would replace the file.
+     */
+    String unreadable;
+
+    public String unreadable() { file(); return unreadable; }
+
     FileText file() {
-        if (loaded == null) { loaded = FileText.read(path); stamp = stampOf(path); }
+        if (loaded == null) {
+            try {
+                loaded = FileText.read(path);
+                unreadable = null;
+            } catch (java.io.IOException e) {
+                loaded = FileText.empty();
+                unreadable = FileText.why(e);
+            }
+            stamp = stampOf(path);
+        }
         return loaded;
     }
 
     public void save() throws Exception {
+        if (unreadable != null) throw new java.io.IOException("not saved: " + name() + " could not be read (" + unreadable + "), so saving would replace the file with this text");
         var t = text();
         var bytes = file().encode(t);
         if (channel != null) writeThroughLock(bytes); else Files.write(path, bytes);
@@ -156,8 +174,13 @@ public final class Doc {
      */
     public Disk syncFromDisk() {
         var s = stampOf(path);
-        if (loaded == null || s == stamp || s == -1) return Disk.SAME;
-        var disk = FileText.read(path);
+        if (loaded == null || unreadable != null || s == stamp || s == -1) return Disk.SAME;
+        FileText disk;
+        try {
+            disk = FileText.read(path);
+        } catch (java.io.IOException e) {
+            return Disk.SAME; // held by another program for a moment, say: keep what is here, and the stamp, so the next check tries again
+        }
         stamp = s;
         if (disk.text().equals(loaded.text())) { loaded = disk; return Disk.SAME; }
         if (editor != null && dirty.get()) { pending = disk; return Disk.CONFLICT; }
@@ -170,7 +193,7 @@ public final class Doc {
     public boolean conflict() { return pending != null; }
 
     /** Resolves a CONFLICT by dropping the unsaved edits for the text on disk. */
-    public void takeDisk() {
+    public void takeDisk() throws java.io.IOException {
         loaded = pending != null ? pending : FileText.read(path);
         pending = null;
         stamp = stampOf(path);
@@ -194,8 +217,10 @@ public final class Doc {
         version.set(version.get() + 1);
     }
 
-    public void reload() {
+    /** Reads the file again. When it cannot be read, nothing here changes and the reason is thrown; a document that could not be read when opened becomes a normal one once it can. */
+    public void reload() throws java.io.IOException {
         loaded = FileText.read(path);
+        unreadable = null;
         stamp = stampOf(path);
         differsFromFile.set(false);
         if (editor != null) editor.load(loaded.text());

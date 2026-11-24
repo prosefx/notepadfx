@@ -54,7 +54,7 @@ final class TabMenu {
 
     static void reload(MainWindow w, Doc d) {
         if (d.dirty.get() && !Prompts.yes(w, "Reload from disk", d.name() + " has unsaved changes. Discard them and read the file again?")) return;
-        if (d.conflict()) d.takeDisk(); else d.reload();
+        w.reload(d);
     }
 
     /** The editor chosen in Settings; vscode until chosen. */

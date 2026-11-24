@@ -35,6 +35,7 @@ final class EditorArea {
         shown = d;
         title();
         if (d == null) { host.getChildren().setAll(Empty.view()); bar.editorToolbar(null); return; }
+        if (d.unreadable() != null) { host.getChildren().setAll(Empty.unreadable(d.name(), d.unreadable())); bar.editorToolbar(null); return; }
         var fresh = d.firstShow();
         var ed = d.editor();
         if (fresh) {

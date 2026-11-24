@@ -161,7 +161,18 @@ public final class MainWindow {
     void refresh() {
         nav.refresh();
         var d = active.get();
-        if (d != null && !d.dirty.get()) d.reload();
+        if (d != null && !d.dirty.get()) reload(d);
+    }
+
+    /** Reads d again; a failure leaves it as it is and says why. A file that could not be read before gets its editor once it can. */
+    void reload(Doc d) {
+        var was = d.unreadable();
+        try {
+            if (d.conflict()) d.takeDisk(); else d.reload();
+            if (was != null && active.get() == d) area.show(d);
+        } catch (java.io.IOException e) {
+            status.flash("Could not read " + d.name() + " again: " + e.getMessage() + ". What is shown is unchanged.");
+        }
     }
 
     void toggleNav() { state.navVisible(!state.navVisible()); snapshot(); layoutPanes(); }
