@@ -36,20 +36,19 @@ class DiskSyncTest {
     @Test void theFocusCheckHandsOverOnlyChangedFiles(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
         var a = dir.resolve("same.txt");
         var b = dir.resolve("changed.txt");
-        Files.writeString(a, "a
-");
-        Files.writeString(b, "b
-");
+        Files.writeString(a, "a\n");
+        Files.writeString(b, "b\n");
         var got = new java.util.concurrent.CopyOnWriteArrayList<Path>();
         var was = DiskWatch.handler;
         try {
             fx(() -> { Docs.of(a).editor(); Docs.of(b).editor(); DiskWatch.onChange(d -> got.add(d.path)); return null; });
-            touch(b, "b changed
-");
+            touch(b, "b changed\n");
             fx(() -> { DiskWatch.checkAll(); return null; });
             for (var i = 0; i < 100 && got.isEmpty(); i++) Thread.sleep(20);
             Thread.sleep(100);
-            assertEquals(java.util.List.of(b.toAbsolutePath().normalize()), java.util.List.copyOf(got));
+            // other tests' documents may still be open, their folders gone: only this test's two files are its business
+            assertTrue(got.contains(b.toAbsolutePath().normalize()), "the changed file is handed over");
+            assertFalse(got.contains(a.toAbsolutePath().normalize()), "the unchanged one is not");
         } finally {
             fx(() -> { DiskWatch.onChange(was); Docs.close(Docs.of(a)); Docs.close(Docs.of(b)); return null; });
         }
