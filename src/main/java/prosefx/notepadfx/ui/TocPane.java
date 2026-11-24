@@ -44,6 +44,7 @@ final class TocPane {
             Section.tool("⊟", "Collapse all", () -> expand(tree.getRoot(), false)),
             Section.tool("⊞", "Expand all", () -> expand(tree.getRoot(), true))), kinds, regex, tree);
         node.setMinWidth(140);
+        w.active.flatMap(Doc::editorProperty).flatMap(prosefx.notepadfx.editor.Editor::caret).addListener(onCaret);
         w.active.subscribe(this::attach);
     }
 
@@ -74,12 +75,10 @@ final class TocPane {
     void attach(Doc d) {
         if (doc != null) {
             doc.version.removeListener(onText);
-            if (doc.hasEditor()) doc.editor().caret().removeListener(onCaret);
         }
         doc = d;
         if (d != null) {
             d.version.addListener(onText);
-            d.editor().caret().addListener(onCaret);
         }
         rebuild();
     }

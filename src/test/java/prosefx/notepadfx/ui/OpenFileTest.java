@@ -53,6 +53,23 @@ class OpenFileTest {
         assertTrue(fx(() -> w.status.info.getText()).contains("5 words"), () -> "status after the edit: " + w.status.info.getText());
     }
 
+    /** Ctrl+E twice gives the file a new formatted editor; it is set up like the first one, and the window follows it. */
+    @Test void theEditorThatCtrlEMakesIsSetUpAndFollowed(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var p = dir.resolve("toggle.md");
+        Files.writeString(p, "# Title\n\none two three\n");
+        fx(() -> { Windows.session.lineNumbers(true); Windows.open(p); return null; });
+        settle();
+        var first = fx(() -> w.active.get().editor());
+        fx(() -> { w.toggleSource(); w.toggleSource(); return null; });
+        settle();
+        var d = fx(() -> w.active.get());
+        assertNotSame(first, fx(d::editor), "Ctrl+E twice makes a new formatted editor");
+        assertSame(fx(d::editor), fx(() -> w.area.shownEditor), "the editor area is attached to the editor on screen");
+        assertTrue(fx(() -> ((prosefx.view.DocView) d.editor().node()).lineNumbers()), "the new editor got the line-number setting");
+        assertEquals(d, fx(() -> w.status.doc));
+        fx(() -> { Windows.session.lineNumbers(false); return null; });
+    }
+
     @Test void aTextFileAndAFileWithAnotherExtensionOpenToo(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
         var t = dir.resolve("a.txt");
         var j = dir.resolve("data.jsonl");

@@ -14,6 +14,8 @@ final class EditorArea {
     final ChangeListener<Number> onEditorZoom = (o, a, b) -> editorZoomed(b.doubleValue());
     final ChangeListener<Boolean> onDirty = (o, a, b) -> title();
     Doc shown;
+    /** The editor show() attached its listeners to (Ctrl+E replaces the doc's editor, so ask this one, not the doc). */
+    prosefx.notepadfx.editor.Editor shownEditor;
     boolean applying;
 
     EditorArea(MainWindow w) {
@@ -26,29 +28,32 @@ final class EditorArea {
         refreshZoom();
     }
 
+    /** Shows d; called again for the same d when Ctrl+E has given it a new editor. */
     void show(Doc d) {
-        if (shown != null && shown.hasEditor()) {
-            shown.editor().zoomChanges().removeListener(onEditorZoom);
-            shown.dirty.removeListener(onDirty);
-            Windows.session.carets().put(shown.path.toString(), shown.editor().position());
-        }
+        if (shownEditor != null) shownEditor.zoomChanges().removeListener(onEditorZoom);
+        if (shown != null) shown.dirty.removeListener(onDirty);
+        if (shown != null && shown != d && shownEditor != null) Windows.session.carets().put(shown.path.toString(), shownEditor.position());
         shown = d;
+        shownEditor = null;
         title();
         if (d == null) { host.getChildren().setAll(Empty.view()); bar.editorToolbar(null); return; }
         if (d.unreadable() != null) { host.getChildren().setAll(Empty.unreadable(d.name(), d.unreadable())); bar.editorToolbar(null); return; }
-        var fresh = d.firstShow();
         var ed = d.editor();
-        if (fresh) {
+        if (d.editorNeedsSetUp()) {
             ed.lineNumbers(Windows.session.lineNumbers());
             ed.links(address -> OpenLinks.follow(d.path.getParent(), address));
+            Folds.trackEditor(d, ed);
+        }
+        if (d.firstShow()) {
             var caret = Windows.session.carets().get(d.path.toString());
             if (caret != null) ed.position(caret);
             Folds.restore(d);
-            Folds.track(d);
+            Folds.trackDoc(d);
         }
         apply(d);
         refreshZoom();
         ed.zoomChanges().addListener(onEditorZoom);
+        shownEditor = ed;
         d.dirty.addListener(onDirty);
         title();
         host.getChildren().setAll(ed.node());

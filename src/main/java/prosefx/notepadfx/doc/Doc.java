@@ -16,6 +16,10 @@ public final class Doc {
     FileText loaded;
     boolean source;
     boolean shownOnce;
+    /** The editor now showing this document: it changes when Ctrl+E swaps the formatted view and the source view. */
+    final ReadOnlyObjectWrapper<Editor> editorShown = new ReadOnlyObjectWrapper<>();
+    /** The editor the window last set up (line numbers, links, fold tracking). */
+    Editor setUp;
 
     Doc(Path path) { this.path = path; }
 
@@ -28,8 +32,13 @@ public final class Doc {
 
     public boolean source() { return source; }
 
-    /** True the first time it is asked, for the set-up an editor gets when its file is first shown (the status bar may have created the editor by then, so "has no editor yet" cannot tell). */
+    /** True the first time it is asked: the file is shown for the first time (its caret and folds are restored then). */
     public boolean firstShow() { var first = !shownOnce; shownOnce = true; return first; }
+
+    /** True once for each new editor (the first, and each one Ctrl+E makes): it needs the window's set-up. */
+    public boolean editorNeedsSetUp() { var e = editor(); var fresh = setUp != e; setUp = e; return fresh; }
+
+    public ReadOnlyObjectProperty<Editor> editorProperty() { return editorShown.getReadOnlyProperty(); }
 
     public String text() { return editor != null ? editor.text() : file().text(); }
 
@@ -60,6 +69,7 @@ public final class Doc {
         dirty.unbind();
         dirty.bind(editor.dirty().or(differsFromFile));
         editor.onChange(() -> version.set(version.get() + 1));
+        editorShown.set(e); // last, so whoever follows it meets a loaded editor
     }
 
     public boolean toggleSource() {

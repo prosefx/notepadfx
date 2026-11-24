@@ -201,9 +201,7 @@ public final class MainWindow {
         var d = active.get();
         if (d == null || !d.toggleSource()) return;
         Folds.restore(d);
-        Folds.track(d);
-        active.set(null);
-        active.set(d);
+        area.show(d); // the status line and the outline follow the new editor through Doc.editorProperty
     }
 
     void tabsEmptied() { active.set(null); }

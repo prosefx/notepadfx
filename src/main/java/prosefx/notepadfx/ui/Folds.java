@@ -14,10 +14,11 @@ final class Folds {
         d.editor().folded(s.keys());
     }
 
-    static void track(Doc d) {
-        d.editor().foldChanges().addListener((o, a, b) -> remember(d));
-        d.dirty.addListener((o, a, b) -> { if (!b) remember(d); });
-    }
+    /** Once per file: a save remembers its folds. */
+    static void trackDoc(Doc d) { d.dirty.addListener((o, a, b) -> { if (!b) remember(d); }); }
+
+    /** Once per editor (Ctrl+E makes a new one): folding or unfolding in it is remembered. */
+    static void trackEditor(Doc d, prosefx.notepadfx.editor.Editor e) { e.foldChanges().addListener((o, a, b) -> remember(d)); }
 
     static void remember(Doc d) {
         if (!d.hasEditor() || d.dirty.get()) return;

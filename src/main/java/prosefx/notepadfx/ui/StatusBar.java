@@ -59,6 +59,9 @@ final class StatusBar {
         node.getStyleClass().add("np-status");
         debounce.setOnFinished(e -> refresh());
         recount.setOnFinished(e -> { count(); refresh(); });
+        // the caret of whatever editor the active document shows now (Ctrl+E replaces it): no listener to move by hand
+        w.active.flatMap(Doc::editorProperty).flatMap(prosefx.notepadfx.editor.Editor::caret).addListener(update);
+        w.active.flatMap(Doc::editorProperty).addListener((o, a, b) -> recount.playFromStart());
         w.active.subscribe(this::attach);
     }
 
@@ -70,10 +73,10 @@ final class StatusBar {
     }
 
     void attach(Doc d) {
-        if (doc != null) { doc.lockedProperty().removeListener(update); doc.dirty.removeListener(cleaned); doc.version.removeListener(edited); if (doc.hasEditor()) doc.editor().caret().removeListener(update); }
+        if (doc != null) { doc.lockedProperty().removeListener(update); doc.dirty.removeListener(cleaned); doc.version.removeListener(edited); }
         doc = d;
         facts = "";
-        if (d != null) { d.lockedProperty().addListener(update); d.dirty.addListener(cleaned); d.version.addListener(edited); d.editor().caret().addListener(update); count(); readFacts(); }
+        if (d != null) { d.lockedProperty().addListener(update); d.dirty.addListener(cleaned); d.version.addListener(edited); count(); readFacts(); }
         refresh();
     }
 
