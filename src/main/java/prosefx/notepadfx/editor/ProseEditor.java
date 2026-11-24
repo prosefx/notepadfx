@@ -52,6 +52,7 @@ public final class ProseEditor implements Editor {
     @Override public int position() { return md.caret(); }
     @Override public void position(int pos) { md.setCaret(pos); }
     @Override public String where() { return ""; }
+    @Override public String countedText() { var d = md.view().model().state().getDoc(); return d.textBetween(0, d.getContent().getSize(), "\n", "\n"); }
     @Override public void cut() { md.cut(); md.focus(); }
     @Override public void copy() { md.copy(); md.focus(); }
     @Override public void paste(boolean plain) { if (plain) md.pastePlain(); else md.paste(); md.focus(); }

@@ -17,9 +17,15 @@ final class StatusBar {
     final PauseTransition flashOff = new PauseTransition(Duration.seconds(10));
     final FlowPane legend = new FlowPane(2, 0);
     final VBox node;
-    final PauseTransition debounce = new PauseTransition(Duration.millis(400));
+    /** A caret move or a state change redraws the line from what is known; only a change of the text recounts. */
+    final PauseTransition debounce = new PauseTransition(Duration.millis(400)), recount = new PauseTransition(Duration.millis(400));
     final ChangeListener<Object> update = (o, a, b) -> debounce.playFromStart();
+    final ChangeListener<Object> edited = (o, a, b) -> recount.playFromStart();
+    final ChangeListener<Boolean> cleaned = (o, was, dirty) -> { if (!dirty) readFacts(); debounce.playFromStart(); };
     Doc doc;
+    int words, chars;
+    /** Modified time, size and encoding, read off the UI thread when the file is opened, saved or reloaded (not on every caret move). */
+    String facts = "";
 
     StatusBar(MainWindow w) {
         this.w = w;
@@ -52,6 +58,7 @@ final class StatusBar {
         node = new VBox(1, top, legend);
         node.getStyleClass().add("np-status");
         debounce.setOnFinished(e -> refresh());
+        recount.setOnFinished(e -> { count(); refresh(); });
         w.active.subscribe(this::attach);
     }
 
@@ -63,30 +70,49 @@ final class StatusBar {
     }
 
     void attach(Doc d) {
-        if (doc != null) { doc.lockedProperty().removeListener(update); doc.dirty.removeListener(update); doc.version.removeListener(update); if (doc.hasEditor()) doc.editor().caret().removeListener(update); }
+        if (doc != null) { doc.lockedProperty().removeListener(update); doc.dirty.removeListener(cleaned); doc.version.removeListener(edited); if (doc.hasEditor()) doc.editor().caret().removeListener(update); }
         doc = d;
-        if (d != null) { d.lockedProperty().addListener(update); d.dirty.addListener(update); d.version.addListener(update); d.editor().caret().addListener(update); }
+        facts = "";
+        if (d != null) { d.lockedProperty().addListener(update); d.dirty.addListener(cleaned); d.version.addListener(edited); d.editor().caret().addListener(update); count(); readFacts(); }
         refresh();
+    }
+
+    /** Words and characters of the text as the reader sees it (counted by core's Stats, the rule every word count uses). */
+    void count() {
+        if (doc == null) return;
+        var text = doc.editor().countedText();
+        words = prosefx.core.editor.Stats.words(text);
+        chars = text.length();
     }
 
     void refresh() {
         if (doc == null) { info.setText(""); path.setText(""); return; }
-        var text = doc.text();
         var where = doc.editor().where();
         info.setText(String.join("   ",
             doc.dirty.get() ? "● unsaved" : "saved",
             doc.locked() ? "locked" : "",
             where.isEmpty() ? "" : where,
-            words(text) + " words",
-            text.length() + " chars",
-            fileFacts()).replaceAll(" {6,}", "   "));
+            words + " words",
+            chars + " chars",
+            facts).replaceAll(" {6,}", "   "));
         path.setText(doc.path.toString());
     }
 
-    String fileFacts() {
+    void readFacts() {
+        var d = doc;
+        if (d == null) return;
+        var encoding = d.encoding();
+        var p = d.path;
+        Thread.ofVirtual().start(() -> {
+            var f = factsOf(p, encoding);
+            javafx.application.Platform.runLater(() -> { if (doc == d) { facts = f; refresh(); } });
+        });
+    }
+
+    static String factsOf(java.nio.file.Path p, String encoding) {
         try {
-            var modified = LocalDateTime.ofInstant(Files.getLastModifiedTime(doc.path).toInstant(), ZoneId.systemDefault());
-            return "modified " + WHEN.format(modified) + "   " + size(Files.size(doc.path)) + "   " + doc.encoding();
+            var modified = LocalDateTime.ofInstant(Files.getLastModifiedTime(p).toInstant(), ZoneId.systemDefault());
+            return "modified " + WHEN.format(modified) + "   " + size(Files.size(p)) + "   " + encoding;
         } catch (Exception e) {
             return "not on disk";
         }
@@ -94,18 +120,5 @@ final class StatusBar {
 
     static String size(long bytes) {
         return bytes < 1024 ? bytes + " B" : bytes < 1024 * 1024 ? (bytes / 1024) + " KB" : String.format("%.1f MB", bytes / 1048576.0);
-    }
-
-    static int words(String text) {
-        var n = 0;
-        var in = false;
-        for (var i = 0; i < text.length(); i++) {
-            var c = text.charAt(i);
-            var t = Character.getType(c);
-            var letter = Character.isLetterOrDigit(c) || t == Character.NON_SPACING_MARK || t == Character.COMBINING_SPACING_MARK;
-            if (letter && !in) n++;
-            in = letter;
-        }
-        return n;
     }
 }

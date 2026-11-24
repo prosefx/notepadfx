@@ -41,6 +41,18 @@ class OpenFileTest {
         assertNotNull(fx(() -> w.area.node.lookup(".pm-view")), "the editor is not in the window");
     }
 
+    /** The status line counts the words the reader sees, by the one rule core has ("don't" is one word), and recounts after an edit. */
+    @Test void theStatusLineCountsWordsAndRecountsAfterAnEdit(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var p = dir.resolve("count.md");
+        Files.writeString(p, "# Title\n\nDon't **stop** now\n");
+        fx(() -> { Windows.open(p); return null; });
+        settle();
+        assertTrue(fx(() -> w.status.info.getText()).contains("4 words"), () -> "status: " + w.status.info.getText());
+        fx(() -> { w.active.get().editor().replaceText("# Title\n\nDon't **stop** now, go\n"); return null; });
+        Thread.sleep(700);
+        assertTrue(fx(() -> w.status.info.getText()).contains("5 words"), () -> "status after the edit: " + w.status.info.getText());
+    }
+
     @Test void aTextFileAndAFileWithAnotherExtensionOpenToo(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
         var t = dir.resolve("a.txt");
         var j = dir.resolve("data.jsonl");

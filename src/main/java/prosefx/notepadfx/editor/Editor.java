@@ -41,6 +41,9 @@ public interface Editor {
 
     String where();
 
+    /** The text words and characters are counted in: what the reader sees, not the Markdown around it. */
+    default String countedText() { return text(); }
+
     void cut();
 
     void copy();
