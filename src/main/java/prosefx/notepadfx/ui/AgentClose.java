@@ -45,6 +45,13 @@ final class AgentClose {
                 Prompts.save(w, d);
                 if (d.dirty.get()) return reply(Exit.REFUSED, d.name() + " was not saved, so it is still open\n");
             }
+            case CLOSE -> {
+                // the question does not stop typing: what was clean when it was asked may not be clean now
+                if (d.dirty.get()) {
+                    w.status.flash(d.name() + " stays open: it was changed while the question was open, and those changes are not saved");
+                    return reply(Exit.UNSAVED, d.name() + " was changed while the question was open and has unsaved changes, not closed\n");
+                }
+            }
             default -> {}
         }
         close(w, d);

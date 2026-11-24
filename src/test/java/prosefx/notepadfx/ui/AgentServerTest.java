@@ -198,6 +198,19 @@ class AgentServerTest {
         assertFalse(fx(() -> Docs.find(p).isPresent()));
     }
 
+    @Test void typingWhileTheQuestionIsOpenKeepsTheFileOpen(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var p = file(dir, "t.md");
+        fx(() -> { Windows.open(p); return null; });
+        var pending = CompletableFuture.supplyAsync(() -> { try { return ask("close", p.toString(), "--owner=someone"); } catch (Exception e) { throw new RuntimeException(e); } });
+        waitForPrompt();
+        typeInto(p, " typed meanwhile");
+        Thread.sleep(2300);
+        key(KeyCode.ENTER);
+        assertEquals("" + prosefx.notepadfx.agent.Exit.UNSAVED, pending.get(5, TimeUnit.SECONDS)[0]);
+        assertTrue(fx(() -> Docs.find(p).isPresent()), "the file closed with typing that was never saved");
+        assertTrue(fx(() -> Docs.of(p).text().contains("typed meanwhile")));
+    }
+
     @Test void unsavedChangesAreNeverLostWithoutTheirAnswer(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
         var p = file(dir, "i.txt");
         ask("open", p.toString(), "--owner=me");
