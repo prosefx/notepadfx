@@ -54,7 +54,7 @@ final class FilePane {
         var dir = Path.of(root);
         var regex = filter.getText();
         if (regex.isBlank()) { tree.setRoot(new FileTreeItem(dir)); tree.getRoot().setExpanded(true); return; }
-        var match = ProjectPane.matcher(regex);
+        var match = Filter.of(filter).test();
         Thread.ofVirtual().start(() -> {
             var found = FileTreeItem.filtered(dir, match);
             Platform.runLater(() -> { if (gen == generation) tree.setRoot(found); });

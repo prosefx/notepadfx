@@ -1,7 +1,6 @@
 package prosefx.notepadfx.ui;
 
 import prosefx.notepadfx.doc.*;
-import java.util.regex.*;
 import javafx.application.Platform;
 import javafx.collections.*;
 import javafx.collections.transformation.FilteredList;
@@ -37,17 +36,9 @@ final class TabStrip {
 
     /** Files whose path matches the pattern (case does not matter); a pattern that is not a regex is looked for as plain text. */
     void refilter(String text) {
-        var bad = false;
-        if (text == null || text.isBlank()) shown.setPredicate(null);
-        else {
-            Pattern p;
-            try { p = Pattern.compile(text.strip(), Pattern.CASE_INSENSITIVE); }
-            catch (PatternSyntaxException e) { p = Pattern.compile(Pattern.quote(text.strip()), Pattern.CASE_INSENSITIVE); bad = true; }
-            var found = p;
-            shown.setPredicate(d -> found.matcher(d.path.toString()).find());
-        }
-        filter.getStyleClass().remove("np-bad");
-        if (bad) filter.getStyleClass().add("np-bad");
+        var f = Filter.of(filter);
+        var test = f.test();
+        shown.setPredicate(f.pattern() == null ? null : d -> test.test(d.path.toString()));
         Platform.runLater(() -> { var a = w.active.get(); if (a != null && shown.contains(a)) list.getSelectionModel().select(a); });
     }
 

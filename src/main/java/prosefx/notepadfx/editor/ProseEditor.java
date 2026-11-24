@@ -80,7 +80,7 @@ public final class ProseEditor implements Editor {
     @Override
     public Node toolbar() {
         // the app bar has these itself: the source button (Ctrl+E, which also brings the formatted view back) and Copy with "copy all as"
-        if (toolbar == null) toolbar = new javafx.scene.layout.VBox(md.toolbar(prosefx.view.EditorAction.SOURCE, prosefx.view.EditorAction.COPY_ALL), writer.bar());
+        if (toolbar == null) toolbar = new javafx.scene.layout.VBox(md.toolbar(prosefx.view.EditorAction.SOURCE, prosefx.view.EditorAction.COPY_ALL, prosefx.view.EditorAction.CONTENTS), writer.bar());
         return toolbar;
     }
 

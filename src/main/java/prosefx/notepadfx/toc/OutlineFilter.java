@@ -20,11 +20,6 @@ public final class OutlineFilter {
         this.regex = regex;
     }
 
-    /** null when blank; throws PatternSyntaxException when the text is not a regex. Case-insensitive. */
-    public static Pattern compile(String text) {
-        return text == null || text.isBlank() ? null : Pattern.compile(text, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    }
-
     public static String kind(OutlineNode n) {
         return switch (n.type()) {
             case "heading" -> "h" + n.level();

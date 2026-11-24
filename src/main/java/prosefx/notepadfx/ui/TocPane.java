@@ -3,7 +3,6 @@ package prosefx.notepadfx.ui;
 import prosefx.notepadfx.doc.Doc;
 import prosefx.notepadfx.toc.*;
 import java.util.*;
-import java.util.regex.PatternSyntaxException;
 import javafx.animation.PauseTransition;
 import javafx.beans.value.ChangeListener;
 import javafx.scene.control.*;
@@ -89,15 +88,8 @@ final class TocPane {
         var root = tree.getRoot();
         root.getChildren().clear();
         context.clear();
-        regex.getStyleClass().remove("np-bad");
+        var p = Filter.of(regex).pattern();
         if (doc == null) return;
-        java.util.regex.Pattern p;
-        try {
-            p = OutlineFilter.compile(regex.getText());
-        } catch (PatternSyntaxException e) {
-            regex.getStyleClass().add("np-bad");
-            p = null;
-        }
         var filter = new OutlineFilter(Windows.session.outlineShow(), p);
         root.getChildren().setAll(filter.apply(doc.editor().outline(), (n, kids, match) -> {
             if (!match) context.add(n);

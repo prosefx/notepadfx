@@ -2,7 +2,6 @@ package prosefx.notepadfx.ui;
 
 import java.nio.file.*;
 import java.util.Comparator;
-import java.util.regex.*;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
@@ -40,6 +39,7 @@ final class ProjectPane {
             if (ws == null) { list.getItems().clear(); return; }
             if (!filter.getText().equals(ws.projectFilter())) filter.setText(ws.projectFilter());
             var match = matcher(ws.projectFilter());
+            Filter.of(filter);
             try (var s = Files.list(Path.of(ws.path()))) {
                 list.getItems().setAll(s.filter(Files::isDirectory).filter(p -> match.test(p.getFileName().toString()))
                     .sorted(Comparator.comparing(p -> p.getFileName().toString().toLowerCase())).toList());
@@ -61,13 +61,5 @@ final class ProjectPane {
         });
     }
 
-    static java.util.function.Predicate<String> matcher(String regex) {
-        if (regex == null || regex.isBlank()) return s -> true;
-        try {
-            return Pattern.compile(regex, Pattern.CASE_INSENSITIVE).asPredicate();
-        } catch (PatternSyntaxException e) {
-            var plain = regex.toLowerCase();
-            return s -> s.toLowerCase().contains(plain);
-        }
-    }
+    static java.util.function.Predicate<String> matcher(String regex) { return Filter.of(regex).test(); }
 }
