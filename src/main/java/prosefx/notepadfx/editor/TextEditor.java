@@ -126,11 +126,30 @@ public final class TextEditor implements Editor {
         if (from < 1 || from > Lines.count(t)) return false;
         var end = Lines.start(t, Math.min(to, Lines.count(t)) + 1);
         area.selectRange(Lines.start(t, from), end > 0 && t.charAt(end - 1) == '\n' ? end - 1 : end);
-        var content = area.lookup(".content");
-        var height = content == null ? 0 : content.getBoundsInLocal().getHeight();
-        area.setScrollTop(Math.max(0, (double) (from - 1) / Math.max(1, Lines.count(t)) * height - 80));
+        reveal(Lines.start(t, from), 80);
         area.requestFocus();
         return true;
+    }
+
+    /**
+     * Scrolls so that the character at pos is margin pixels below the top. Asks the text area where the character is,
+     * after laying it out: guessing from the line number (line / lines x height) missed by screens when lines wrap, as
+     * every paragraph does in the source view.
+     */
+    void reveal(int pos, double margin) {
+        area.applyCss();
+        area.layout();
+        if (area.getSkin() instanceof javafx.scene.control.skin.TextAreaSkin skin) {
+            var b = skin.getCharacterBounds(pos);
+            if (b != null) {
+                area.setScrollTop(Math.max(0, area.getScrollTop() + b.getMinY() - margin));
+                return;
+            }
+        }
+        var t = area.getText();
+        var content = area.lookup(".content");
+        var height = content == null ? 0 : content.getBoundsInLocal().getHeight();
+        area.setScrollTop(Math.max(0, (double) lineAt(pos) / Math.max(1, Lines.count(t)) * height - margin)); // not laid out yet: the old estimate
     }
 
     @Override
@@ -147,10 +166,7 @@ public final class TextEditor implements Editor {
         if (pos < 0) pos = t.length();
         area.positionCaret(pos);
         area.selectRange(pos, pos);
-        var lines = Math.max(1, t.chars().filter(c -> c == '\n').count() + 1);
-        var content = area.lookup(".content");
-        var height = content == null ? 0 : content.getBoundsInLocal().getHeight();
-        area.setScrollTop(Math.max(0, (double) line / lines * height - 40));
+        reveal(pos, 40);
         area.requestFocus();
     }
 }
