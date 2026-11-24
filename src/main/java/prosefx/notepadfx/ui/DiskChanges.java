@@ -18,6 +18,7 @@ final class DiskChanges {
         switch (d.syncFromDisk()) {
             case RELOADED -> w.status.flash(d.name() + " was changed on disk and has been reloaded");
             case CONFLICT -> w.status.flash(d.name() + " was changed on disk but has unsaved edits here: right-click its tab, Reload from disk, to take the new text; saving will ask first");
+            case DELETED -> w.status.flash(d.name() + " was deleted or moved on disk. Its text is still here; saving will ask before it writes the file again");
             case SAME -> {}
         }
     }

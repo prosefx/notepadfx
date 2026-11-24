@@ -80,6 +80,28 @@ public final class Windows {
         session.recent(new ArrayList<>(list.subList(0, Math.min(list.size(), RECENT_MAX))));
     }
 
+    /**
+     * A file or folder was renamed or moved in the app. Open documents under it follow it (so the next save goes to the new
+     * place and does not bring the old file back), and what the session remembers by path (caret, zoom, folds, recent) moves with them.
+     */
+    static void moved(Path from, Path to) {
+        var docs = Docs.moved(from, to);
+        if (docs.isEmpty()) return;
+        var a = from.toAbsolutePath().normalize();
+        var b = to.toAbsolutePath().normalize();
+        for (var m : List.of(session.carets(), session.zooms(), session.folds())) rekey(m, a, b);
+        session.recent(new ArrayList<>(session.recent().stream().map(s -> Path.of(s).startsWith(a) ? b.resolve(a.relativize(Path.of(s)).toString()).toString() : s).toList()));
+        for (var w : ALL) { w.tabs.list.refresh(); w.area.title(); w.status.refresh(); }
+        persist();
+    }
+
+    static <V> void rekey(Map<String, V> m, Path a, Path b) {
+        for (var k : List.copyOf(m.keySet())) {
+            var p = Path.of(k);
+            if (p.startsWith(a)) m.put(b.resolve(a.relativize(p).toString()).toString(), m.remove(k));
+        }
+    }
+
     static void forget(Path p) {
         var list = new ArrayList<>(session.recent());
         list.remove(p.toAbsolutePath().normalize().toString());

@@ -23,6 +23,7 @@ final class FileOps {
         if (Files.exists(target)) { Prompts.error(w, target + " already exists", null); return; }
         try {
             Files.move(p, target);
+            Windows.moved(p, target);
             refresh.run();
         } catch (Exception e) {
             Prompts.error(w, "Could not move " + p.getFileName(), e);

@@ -29,7 +29,7 @@ public final class DiskWatch {
         if (dir == null || KEYS.containsKey(dir)) return;
         try {
             if (service == null) { service = FileSystems.getDefault().newWatchService(); start(service); }
-            KEYS.put(dir, dir.register(service, ENTRY_MODIFY, ENTRY_CREATE));
+            KEYS.put(dir, dir.register(service, ENTRY_MODIFY, ENTRY_CREATE, ENTRY_DELETE));
         } catch (IOException | RuntimeException e) {
             System.err.println("notepadfx: not watching " + dir + ": " + e);
         }

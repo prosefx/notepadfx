@@ -1,5 +1,6 @@
 package prosefx.notepadfx.ui;
 
+import prosefx.notepadfx.doc.Docs;
 import prosefx.notepadfx.sys.Shell;
 import java.nio.file.*;
 import java.util.function.Supplier;
@@ -67,13 +68,13 @@ final class FileMenu {
         if (p == null) return;
         var name = Prompts.ask(w, "Rename", "New name", p.getFileName().toString());
         if (name == null || name.isBlank() || name.equals(p.getFileName().toString())) return;
-        try { Files.move(p, p.resolveSibling(name.trim())); refresh.run(); }
+        try { var to = p.resolveSibling(name.trim()); Files.move(p, to); Windows.moved(p, to); refresh.run(); }
         catch (Exception e) { Prompts.error(w, "Could not rename " + p.getFileName(), e); }
     }
 
     static void trash(MainWindow w, Path p, Runnable refresh) {
         if (p == null || !Prompts.yes(w, "Move to recycle bin", p.toString())) return;
-        if (Shell.trash(p)) refresh.run(); else Prompts.error(w, "Could not move " + p.getFileName() + " to the recycle bin", null);
+        if (Shell.trash(p)) { Docs.all().stream().filter(d -> d.path.startsWith(p.toAbsolutePath().normalize())).forEach(DiskChanges::check); refresh.run(); } else Prompts.error(w, "Could not move " + p.getFileName() + " to the recycle bin", null);
     }
 
     static MenuItem item(String text, Runnable run) {

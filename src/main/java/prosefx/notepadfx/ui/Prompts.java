@@ -66,6 +66,7 @@ final class Prompts {
 
     static void save(MainWindow w, Doc d) {
         if (d == null) return;
+        if (d.missing() && !yes(w, "Write the file again?", d.path + " was deleted or moved on disk after it was opened here. Saving writes it again at this place.")) return;
         if (d.conflict()) {
             if (!yes(w, "Overwrite the newer file?", d.name() + " was changed on disk after you started editing it. Saving replaces that text with yours.")) return;
             d.keepMine();

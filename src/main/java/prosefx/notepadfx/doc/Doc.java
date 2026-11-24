@@ -5,7 +5,8 @@ import javafx.beans.property.*;
 import prosefx.notepadfx.editor.*;
 
 public final class Doc {
-    public final Path path;
+    /** Where the file is. It changes only when the file is renamed or moved in the app (Docs.moved). */
+    public Path path;
     public final BooleanProperty dirty = new SimpleBooleanProperty();
     public final IntegerProperty version = new SimpleIntegerProperty();
     /** Completes when the document is closed (tab or window), for `--wait` callers such as an editor hook. */
@@ -102,6 +103,7 @@ public final class Doc {
         var bytes = file().encode(t);
         if (channel != null) writeInPlace(channel, bytes);
         else try (var c = java.nio.channels.FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.WRITE)) { writeInPlace(c, bytes); }
+        missing = false;
         stamp = stampOf(path);
         loaded.text(t);
         differsFromFile.set(false);
@@ -164,7 +166,12 @@ public final class Doc {
     // ---- the file changed under us (another editor, a script, another tool)
 
     /** What was found when the file on disk was compared with what this document last read or wrote. */
-    public enum Disk { SAME, RELOADED, CONFLICT }
+    public enum Disk { SAME, RELOADED, CONFLICT, DELETED }
+
+    /** True once the file was found gone from disk while open: the text here is kept, and saving asks before it recreates the file. */
+    boolean missing;
+
+    public boolean missing() { return missing; }
 
     long stamp = -1;
     FileText pending;
@@ -180,7 +187,13 @@ public final class Doc {
      */
     public Disk syncFromDisk() {
         var s = stampOf(path);
-        if (loaded == null || unreadable != null || s == stamp || s == -1) return Disk.SAME;
+        if (loaded == null || unreadable != null || s == stamp) return Disk.SAME;
+        if (s == -1) {
+            if (missing || Files.exists(path)) return Disk.SAME; // already told, or there but not readable just now
+            missing = true;
+            return Disk.DELETED;
+        }
+        missing = false;
         FileText disk;
         try {
             disk = FileText.read(path);
