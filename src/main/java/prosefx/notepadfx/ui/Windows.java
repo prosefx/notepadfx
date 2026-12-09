@@ -97,7 +97,7 @@ public final class Windows {
         var b = to.toAbsolutePath().normalize();
         for (var m : List.of(session.carets(), session.zooms(), session.folds())) rekey(m, a, b);
         session.recent(new ArrayList<>(session.recent().stream().map(s -> Path.of(s).startsWith(a) ? b.resolve(a.relativize(Path.of(s)).toString()).toString() : s).toList()));
-        for (var w : ALL) { w.tabs.list.refresh(); w.area.title(); w.status.refresh(); }
+        for (var w : ALL) { ProjectInfo.forget(); w.tabs.parents.clear(); w.tabs.rebuild(); w.area.title(); w.status.refresh(); }
         persist();
     }
 
@@ -132,6 +132,16 @@ public final class Windows {
         var ws = new WindowState().x(screenX - 120).y(screenY - 20).width(1000.0).height(720.0);
         if (from != null) ws.workspace(from.state.workspace()).project(from.state.project());
         move(d, open(ws), 0);
+    }
+
+    /** A whole project's files go to a new window (or, when they are all the window has, the window moves). */
+    static void tearOffGroup(List<Doc> docs, double screenX, double screenY) {
+        if (docs.isEmpty()) return;
+        var from = windowOf(docs.getFirst());
+        if (from != null && from.tabs.size() == docs.size()) { from.stage.setX(screenX - 120); from.stage.setY(screenY - 20); return; }
+        tearOff(docs.getFirst(), screenX, screenY);
+        var to = windowOf(docs.getFirst());
+        for (var d : docs.subList(1, docs.size())) move(d, to, -1);
     }
 
     static void closed(MainWindow w) {

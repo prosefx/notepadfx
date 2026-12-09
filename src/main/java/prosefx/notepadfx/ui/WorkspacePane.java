@@ -28,7 +28,6 @@ final class WorkspacePane {
         tree.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ENTER) chosen(tree.getSelectionModel().getSelectedItem()); });
         tree.setContextMenu(FileMenu.forWorkspaces(w, this));
         Workspaces.LIST.addListener(onList);
-        w.tabs.docs().addListener((ListChangeListener<Doc>) c -> reload());
         node = Section.pane(Section.header("Workspaces", Section.tool("+", "Add a workspace folder", this::add)), tree);
         reload();
     }
@@ -56,16 +55,8 @@ final class WorkspacePane {
         for (var ws : Workspaces.LIST) {
             var dir = Path.of(ws.path());
             var item = new TreeItem<>(dir);
-            for (var d : w.tabs.docs()) if (d.path.startsWith(dir)) item.getChildren().add(new TreeItem<>(d.path));
             item.setExpanded(true);
             roots.add(item);
-        }
-        var loose = w.tabs.docs().stream().filter(d -> Workspaces.LIST.stream().noneMatch(ws -> d.path.startsWith(Path.of(ws.path())))).toList();
-        if (!loose.isEmpty()) {
-            var other = new TreeItem<Path>(null);
-            loose.forEach(d -> other.getChildren().add(new TreeItem<>(d.path)));
-            other.setExpanded(true);
-            roots.add(other);
         }
         selectQuietly(selected);
     }

@@ -125,6 +125,7 @@ public final class MainWindow {
         }
         state.files(new ArrayList<>(tabs.docs().stream().map(d -> d.path.toString()).toList()));
         state.activeFile(active.get() == null ? null : active.get().path.toString());
+        state.groupOrder(new ArrayList<>(tabs.groupOrder)).folded(new ArrayList<>(tabs.folded));
         area.rememberCaret();
         return state;
     }

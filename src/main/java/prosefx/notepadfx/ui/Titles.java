@@ -28,11 +28,7 @@ final class Titles {
     }
 
     static String prp(Path p, String project) {
-        var m = TabLabel.PRP.matcher(p.getFileName().toString());
-        if (!m.matches()) return null;
-        var rest = m.group(3).replace('_', ' ');
-        var closed = m.group(4) != null ? " (closed)" : "";
-        return "PRP " + m.group(1) + " " + rest + closed;
+        return PrpName.of(p).map(n -> "PRP " + n.badge() + " " + n.title()).orElse(null);
     }
 
     private Titles() {}

@@ -1,58 +1,153 @@
 package prosefx.notepadfx.ui;
 
 import prosefx.notepadfx.doc.*;
-import javafx.application.Platform;
+import java.nio.file.*;
+import java.util.*;
 import javafx.collections.*;
-import javafx.collections.transformation.FilteredList;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
 import javafx.scene.layout.*;
 
+/**
+ * The open files of a window as a list grouped by project (see {@link TabRows}). {@code items} stays the truth: the files in the order
+ * they were opened, which is what is saved; the list shows them grouped, and the user's own order is that of the groups.
+ */
 final class TabStrip {
     static final DataFormat DOC = new DataFormat("application/x-notepadfx-doc");
+    static final DataFormat GROUP = new DataFormat("application/x-notepadfx-group");
+
+    /** Where a dragged group would land: before the group, or after it. */
+    record Mark(String group, boolean after) {}
+
     final MainWindow w;
-    /** Every open file of the window, in tab order; the list shows the ones the filter lets through. */
     final ObservableList<Doc> items = FXCollections.observableArrayList();
-    final FilteredList<Doc> shown = new FilteredList<>(items);
-    final ListView<Doc> list = new ListView<>(shown);
+    final ObservableList<TabRow> rows = FXCollections.observableArrayList();
+    final ListView<TabRow> list = new ListView<>(rows);
     final TextField filter = Section.filter("Filter (regex)");
     final VBox node;
+    final List<String> groupOrder;
+    final Set<String> folded;
+    final Map<String, ProjectInfo> projects = new HashMap<>();
+    final Map<Path, Optional<Path>> parents = new HashMap<>();
+    Mark mark;
+    private boolean quiet;
 
     TabStrip(MainWindow w) {
         this.w = w;
+        groupOrder = new ArrayList<>(w.state.groupOrder());
+        folded = new HashSet<>(w.state.folded());
         list.getStyleClass().add("np-tabs");
         list.setCellFactory(v -> new TabCell(this));
-        list.getSelectionModel().selectedItemProperty().subscribe(d -> { if (d != null) w.active.set(d); });
-        list.setOnDragOver(e -> { if (e.getDragboard().hasContent(DOC)) e.acceptTransferModes(TransferMode.MOVE); e.consume(); });
-        list.setOnDragDropped(e -> dropped(e, list.getItems().size()));
+        list.getSelectionModel().selectedItemProperty().subscribe(r -> {
+            if (!quiet && r instanceof TabRow.Tab t) Docs.find(t.path()).ifPresent(w.active::set);
+        });
+        list.setOnKeyPressed(this::key);
+        list.setOnDragOver(e -> {
+            if (e.getDragboard().hasContent(DOC) || e.getDragboard().hasContent(GROUP) && filter.getText().isBlank()) e.acceptTransferModes(TransferMode.MOVE);
+            e.consume();
+        });
+        list.setOnDragDropped(e -> { if (e.getDragboard().hasContent(GROUP)) dropGroup(e, null, true); else dropDoc(e); e.consume(); });
         list.setPlaceholder(new Label(""));
-        filter.textProperty().subscribe(this::refilter);
+        items.addListener((ListChangeListener<Doc>) c -> rebuild());
+        filter.textProperty().subscribe(t -> rebuild());
         filter.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ESCAPE) { filter.clear(); list.requestFocus(); e.consume(); } });
         VBox.setVgrow(list, Priority.ALWAYS);
-        node = new VBox(Section.header("Open files"), filter, list);
+        var plus = Section.tool("+", "New file: scratch, or next to the open one", () -> { });
+        plus.setOnAction(e -> NewFiles.plusMenu(w).show(plus, javafx.geometry.Side.BOTTOM, 0, 0));
+        node = new VBox(Section.header("Open files", plus), filter, list);
         node.getStyleClass().add("np-pane");
         node.setMinWidth(120);
     }
 
-    /** Files whose path matches the pattern (case does not matter); a pattern that is not a regex is looked for as plain text. */
-    void refilter(String text) {
+    List<Path> paths() { return items.stream().map(d -> d.path).toList(); }
+
+    void rebuild() {
         var f = Filter.of(filter);
         var test = f.test();
-        shown.setPredicate(f.pattern() == null ? null : d -> test.test(d.path.toString()));
-        Platform.runLater(() -> { var a = w.active.get(); if (a != null && shown.contains(a)) list.getSelectionModel().select(a); });
+        var built = TabRows.build(paths(), groupOrder, folded, p -> test.test(p.toString()), ProjectInfo::of, this::parentOf);
+        for (var g : built.groups()) if (!g.isEmpty() && !groupOrder.contains(g)) groupOrder.add(g);
+        built.rows().forEach(r -> { if (r instanceof TabRow.Header h) projects.put(h.group(), h.project()); });
+        quiet = true;
+        try { rows.setAll(built.rows()); selectActive(); } finally { quiet = false; }
     }
 
-    void dropped(DragEvent e, int index) {
-        var path = (String) e.getDragboard().getContent(DOC);
-        var doc = path == null ? null : Docs.find(java.nio.file.Path.of(path)).orElse(null);
-        if (doc != null) {
-            var at = index >= shown.size() ? items.size() : items.indexOf(shown.get(index));
-            var old = items.indexOf(doc);
-            if (old >= 0 && old < at) at--;
-            Windows.move(doc, w, at);
+    void selectActive() {
+        var a = w.active.get();
+        if (a == null) return;
+        for (var i = 0; i < rows.size(); i++) {
+            if (rows.get(i) instanceof TabRow.Tab t && t.path().equals(a.path)) { list.getSelectionModel().select(i); return; }
         }
-        e.setDropCompleted(doc != null);
+    }
+
+    /** The file of a PRP that is not open, found beside the open file of it. */
+    Optional<Path> parentOf(Path sub) {
+        return parents.computeIfAbsent(sub, p -> {
+            var number = PrpName.of(p).map(PrpName::number).orElse("");
+            try (var files = Files.list(p.getParent())) {
+                return files.sorted().filter(x -> PrpName.of(x).filter(n -> n.main() && n.number().equals(number)).isPresent()).findFirst();
+            } catch (Exception e) { return Optional.empty(); }
+        });
+    }
+
+    String colorOf(String group) { return projects.getOrDefault(group, ProjectInfo.NONE).color(); }
+
+    boolean lastOfGroup(int index) {
+        return index + 1 >= rows.size() || !rows.get(index + 1).group().equals(rows.get(index).group());
+    }
+
+    void mark(String group, boolean after) {
+        var m = group == null ? null : new Mark(group, after);
+        if (Objects.equals(m, mark)) return;
+        mark = m;
+        list.refresh();
+    }
+
+    void toggle(String group) {
+        if (!folded.remove(group)) folded.add(group);
+        rebuild();
+    }
+
+    void key(KeyEvent e) {
+        var row = list.getSelectionModel().getSelectedItem();
+        switch (row) {
+            case TabRow.Header h when e.getCode() == KeyCode.ENTER || e.getCode() == KeyCode.SPACE -> toggle(h.group());
+            case TabRow.Header h when e.getCode() == KeyCode.LEFT && !h.folded() -> toggle(h.group());
+            case TabRow.Header h when e.getCode() == KeyCode.RIGHT && h.folded() -> toggle(h.group());
+            case TabRow.Ghost g when e.getCode() == KeyCode.ENTER -> openGhost(g);
+            case null, default -> { return; }
+        }
         e.consume();
+    }
+
+    void openGhost(TabRow.Ghost g) {
+        Windows.intoWindow(Docs.of(g.file()), w);
+    }
+
+    List<Doc> docsOf(String group) {
+        return items.stream().filter(d -> ProjectInfo.of(d.path).key().equals(group)).toList();
+    }
+
+    /** A file dragged here from another window comes over; one dragged inside this window stays where the list puts it. */
+    void dropDoc(DragEvent e) {
+        var path = (String) e.getDragboard().getContent(DOC);
+        var doc = path == null ? null : Docs.find(Path.of(path)).orElse(null);
+        if (doc != null && !contains(doc)) Windows.move(doc, w, -1);
+        e.setDropCompleted(doc != null);
+    }
+
+    /** A group dragged onto the line of {@code target} (null: the end) goes before or after it; one that is in another window comes with its files. */
+    void dropGroup(DragEvent e, String target, boolean after) {
+        var key = (String) e.getDragboard().getContent(GROUP);
+        var ok = key != null && !key.isEmpty() && filter.getText().isBlank();
+        if (ok) {
+            for (var other : List.copyOf(Windows.ALL)) if (other != w) other.tabs.docsOf(key).forEach(d -> Windows.move(d, w, -1));
+            rebuild();
+            groupOrder.remove(key);
+            var at = target == null || target.isEmpty() ? groupOrder.size() : groupOrder.indexOf(target) + (after ? 1 : 0);
+            groupOrder.add(Math.max(0, Math.min(at, groupOrder.size())), key);
+            rebuild();
+        }
+        e.setDropCompleted(ok);
     }
 
     ObservableList<Doc> docs() { return items; }
@@ -70,15 +165,29 @@ final class TabStrip {
     }
 
     void select(Doc d) {
-        if (!shown.contains(d)) filter.clear();
-        list.getSelectionModel().select(d);
-        list.scrollTo(d);
+        var key = ProjectInfo.of(d.path).key();
+        if (folded.remove(key)) rebuild();
+        if (!Filter.of(filter).test().test(d.path.toString())) filter.clear();
+        quiet = true;
+        try {
+            for (var i = 0; i < rows.size(); i++) {
+                if (rows.get(i) instanceof TabRow.Tab t && t.path().equals(d.path)) { list.getSelectionModel().select(i); list.scrollTo(i); break; }
+            }
+        } finally { quiet = false; }
+    }
+
+    /** The open files in the order the list shows them. */
+    List<Doc> shownOrder() {
+        return TabRows.order(paths(), groupOrder, ProjectInfo::of).stream().map(p -> Docs.find(p).orElse(null)).filter(Objects::nonNull).toList();
     }
 
     void detach(Doc d) {
-        var i = items.indexOf(d);
+        var order = new ArrayList<>(shownOrder());
+        var at = order.indexOf(d);
         items.remove(d);
-        if (w.active.get() == d) after(i);
+        order.remove(d);
+        if (w.active.get() != d) return;
+        if (order.isEmpty()) w.tabsEmptied(); else w.show(order.get(Math.max(0, Math.min(at, order.size() - 1))));
     }
 
     void remove(Doc d) {
@@ -87,15 +196,11 @@ final class TabStrip {
         w.nav.refreshOpen();
     }
 
-    void after(int removedIndex) {
-        if (isEmpty()) { w.tabsEmptied(); return; }
-        w.show(items.get(Math.min(removedIndex, size() - 1)));
-    }
-
     void step(int by) {
-        if (isEmpty()) return;
-        var i = Math.max(0, items.indexOf(w.active.get()));
-        w.show(items.get(Math.floorMod(i + by, size())));
+        var order = shownOrder();
+        if (order.isEmpty()) return;
+        var i = Math.max(0, order.indexOf(w.active.get()));
+        w.show(order.get(Math.floorMod(i + by, order.size())));
     }
 
     void focus() { list.requestFocus(); }

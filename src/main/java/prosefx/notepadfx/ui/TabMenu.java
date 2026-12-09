@@ -18,6 +18,11 @@ final class TabMenu {
         var m = new ContextMenu(
             item("Save", () -> Prompts.save(w, d)),
             item("Reload from disk", () -> reload(w, d)),
+            item("New file next to this one...", () -> NewFiles.inFolder(w, d.path.getParent(), "untitled.md")),
+            prp(w, d),
+            item("Rename...", () -> FileMenu.rename(w, d.path, () -> {})),
+            item("Change extension...", () -> NewFiles.extension(w, d.path)),
+            new SeparatorMenuItem(),
             item("Close", () -> close(w, List.of(d))),
             item("Close the others", () -> close(w, docs.stream().filter(x -> x != d).toList())),
             item("Close the tabs below", () -> close(w, List.copyOf(docs.subList(at + 1, docs.size())))),
@@ -38,6 +43,12 @@ final class TabMenu {
             item("Move to a new window", () -> Windows.tearOff(d, w.stage.getX() + 160, w.stage.getY() + 60)));
         m.getItems().stream().filter(i -> "Edit source".equals(i.getText()) || "Show formatted".equals(i.getText())).forEach(i -> i.setDisable(!d.markdown()));
         return m;
+    }
+
+    static MenuItem prp(MainWindow w, Doc d) {
+        var i = item("New file of this PRP...", () -> NewFiles.prpFile(w, d.path));
+        i.setDisable(PrpName.of(d.path).isEmpty());
+        return i;
     }
 
     static Menu copyAll(MainWindow w, Doc d) {
