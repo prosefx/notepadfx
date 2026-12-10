@@ -85,6 +85,22 @@ public final class UiHarness {
         check("the tab follows the file", fx(() -> w.tabs.contains(Docs.find(saved).orElseThrow())));
         shoot(w, "Scratch 1 saved as a real file", "After the Save as step the file lives in its own folder and its tab is in that folder's group (the number is gone).");
 
+        var tmpSession = NavPanel.fxtermTemp().resolve("123456").resolve("scratchpad");
+        Files.createDirectories(tmpSession);
+        var draft = Files.writeString(tmpSession.resolve("reply-draft.md"), "# Reply draft\nfrom a Claude session");
+        fx(() -> { Windows.open(draft); return null; });
+        pause(800);
+        shoot(w, "A Claude session's draft open (Fxterm Temp)", "Group session 123456 under Journals/Scratchpads, workspace Fxterm Temp.");
+        var kept = out.resolve("kept").resolve("reply-draft.md");
+        Files.createDirectories(kept.getParent());
+        fx(() -> { ScratchFiles.moveTo(w, Docs.of(draft), kept); return null; });
+        pause(800);
+        check("the temp file moved into the project folder", Files.exists(kept) && !Files.exists(draft));
+        check("its tab follows it", fx(() -> w.tabs.contains(Docs.find(kept).orElseThrow())));
+        shoot(w, "Moved to a project", "Move to a project... took the draft out of Temp; the tab is now in the group of its new folder.");
+        Files.deleteIfExists(tmpSession);
+        Files.deleteIfExists(tmpSession.getParent());
+
         var groups = fx(() -> w.tabs.rows.stream().filter(r -> r instanceof TabRow.Header).count());
         fx(() -> { w.tabs.rows.stream().filter(r -> r instanceof TabRow.Header).map(r -> (TabRow.Header) r).findFirst().ifPresent(h -> w.tabs.toggle(h.group())); return null; });
         pause(600);

@@ -62,6 +62,7 @@ final class ScratchFiles {
 
     /** The move itself: never onto a file that is open in a tab or is another scratch file, where the open copy would later overwrite it. */
     static void moveTo(MainWindow w, Doc d, Path to) {
+        if (to.toAbsolutePath().normalize().equals(d.path.toAbsolutePath().normalize())) return;
         if (is(to) || Docs.find(to).isPresent()) { Prompts.error(w, to.getFileName() + " is open or is a scratch file: choose another name", null); return; }
         try {
             Files.move(d.path, to, StandardCopyOption.REPLACE_EXISTING);

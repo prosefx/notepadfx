@@ -51,7 +51,23 @@ record ProjectInfo(Path dir, String name, String icon, String uuid) {
             if (!Files.isRegularFile(json)) return null;
             var text = Files.readString(json);
             var name = field(text, "name");
-            return name == null ? null : new ProjectInfo(json.getParent().getParent(), name, field(text, "icon"), field(text, "uuid"));
+            return name == null ? null : new ProjectInfo(json.getParent().getParent(), name, localIcon(json, text), field(text, "uuid"));
+        } catch (Exception e) { return null; }
+    }
+
+    /** The picture of the project when it is a file: the object's relpath (beside the proj.json), or the old string form (beside the project root); null for anything proj fetches. */
+    private static String localIcon(Path json, String text) {
+        var rel = WsInfo.relpath(text);
+        var base = json.getParent();
+        if (rel == null) {
+            var old = field(text, "icon");
+            if (old == null || old.startsWith("http")) return null;
+            rel = old;
+            base = json.getParent().getParent();
+        }
+        try {
+            var f = base.resolve(rel).normalize();
+            return Files.isRegularFile(f) ? f.toString() : null;
         } catch (Exception e) { return null; }
     }
 

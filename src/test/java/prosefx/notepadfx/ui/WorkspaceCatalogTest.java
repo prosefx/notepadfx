@@ -82,6 +82,30 @@ class WorkspaceCatalogTest {
         assertTrue(projects.stream().noneMatch(p -> p.label().startsWith(".")));
     }
 
+    @Test void theIconObjectOfWsinfoNamesAFileBesideIt(@TempDir Path t) throws Exception {
+        var d = dir(t, "mine");
+        Files.write(d.resolve("wsinfo-icon.png"), new byte[]{1});
+        Files.writeString(d.resolve("wsinfo.json"), "{\"uuid\":\"u1\",\"name\":\"Mine\",\"icon\":{\"relpath\":\"wsinfo-icon.png\"},\"kind\":\"office\"}");
+        var w = WorkspaceCatalog.of(new WorkspaceCatalog.Inputs(List.of(d), List.of(), List.of(), List.of(), null, t.resolve("notes"), null)).stream().filter(x -> x.name().equals("Mine")).findFirst().get();
+        assertEquals(d.resolve("wsinfo-icon.png"), w.iconFile());
+        assertEquals("u1", w.uuid());
+        Files.writeString(d.resolve("wsinfo.json"), "{\"uuid\":\"u1\",\"name\":\"Mine\",\"icon\":{\"relpath\":\"gone.png\"},\"kind\":\"office\"}");
+        var w2 = WorkspaceCatalog.of(new WorkspaceCatalog.Inputs(List.of(d), List.of(), List.of(), List.of(), null, t.resolve("notes"), null)).stream().filter(x -> x.name().equals("Mine")).findFirst().get();
+        assertNull(w2.iconFile(), "a path that is not a file is ignored");
+    }
+
+    @Test void aProjectsIconIsTheFileOfItsRelpathOrTheOldString(@TempDir Path t) throws Exception {
+        var prp = dir(t, "p1/prp");
+        Files.write(dir(t, "p1/brand").resolve("x.png"), new byte[]{1});
+        Files.writeString(prp.resolve("proj.json"), "{\"uuid\":\"a\",\"name\":\"p1\",\"icon\":{\"relpath\":\"../brand/x.png\"}}");
+        ProjectInfo.forget();
+        assertEquals(t.resolve("p1/brand/x.png").normalize().toString(), ProjectInfo.at(t.resolve("p1")).icon());
+        Files.writeString(prp.resolve("proj.json"), "{\"uuid\":\"a\",\"name\":\"p1\",\"icon\":\"brand/x.png\"}");
+        assertEquals(t.resolve("p1/brand/x.png").normalize().toString(), ProjectInfo.at(t.resolve("p1")).icon());
+        Files.writeString(prp.resolve("proj.json"), "{\"uuid\":\"a\",\"name\":\"p1\",\"icon\":{\"githubslug\":\"acme\"}}");
+        assertNull(ProjectInfo.at(t.resolve("p1")).icon(), "proj fetches the others into its cache");
+    }
+
     @Test void projSettingsAreReadFromItsToml(@TempDir Path t) throws Exception {
         var f = Files.writeString(t.resolve("Settings.toml"), "codebase.primary = ['C:\\user\\code']\ncodebase.mirror = ['C:\\user\\github-mirror']\ngroup.docs.paths = ['G:\\Shared drives\\Documents']\nother = 1\n");
         var s = ProjSettings.parse(f);

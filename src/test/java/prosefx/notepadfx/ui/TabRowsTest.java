@@ -94,7 +94,7 @@ class TabRowsTest {
         ProjectInfo.forget();
         var p = ProjectInfo.of(sub.resolve("A.java"));
         assertEquals("ledger", p.name());
-        assertEquals("https://x/i.png", p.icon());
+        assertNull(p.icon(), "an address is fetched by proj into its cache, not read here");
         assertEquals(tmp.resolve("ledger").toAbsolutePath().normalize(), p.dir());
         assertEquals(p, ProjectInfo.of(proj.resolve("001300-x.md")));
         assertEquals("elsewhere", ProjectInfo.of(tmp.resolve("elsewhere/x.md")).name());

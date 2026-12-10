@@ -14,7 +14,7 @@ final class WorkspaceCatalog {
         Kind(String band) { this.band = band; }
     }
 
-    record Ws(Path dir, String name, Kind kind, String uuid, String style, int open, boolean notes) {}
+    record Ws(Path dir, String name, Kind kind, String uuid, String style, int open, boolean notes, Path iconFile) {}
 
     /** A project of a workspace, as the list shows it. */
     record Proj(Path dir, String label, int open) {}
@@ -54,7 +54,8 @@ final class WorkspaceCatalog {
             if (info.kind() != null) k = switch (info.kind()) { case "coding" -> Kind.CODING; case "office" -> Kind.OFFICE; case "journal" -> Kind.JOURNAL; default -> kind; };
         }
         var style = info != null ? info.style() : Files.isRegularFile(dir.resolve("logseq").resolve("config.edn")) ? "logseq" : null;
-        return new Ws(dir, name, k, info == null ? null : info.uuid(), style, open, notes);
+        var icon = info == null || info.iconRel() == null ? null : dir.resolve(info.iconRel()).normalize();
+        return new Ws(dir, name, k, info == null ? null : info.uuid(), style, open, notes, icon != null && Files.isRegularFile(icon) ? icon : null);
     }
 
     /** The workspaces that live inside others win: Notepadfx Temp, the Claude temp folder and a Logseq graph, wherever they sit (under the home folder or under code). */

@@ -21,6 +21,7 @@ final class TabMenu {
             item("New file next to this one...", () -> NewFiles.inFolder(w, d.path.getParent(), "untitled.md")),
             prp(w, d),
             item("Rename...", () -> FileMenu.rename(w, d.path, () -> {})),
+            item("Move to a project...", () -> KeepFile.move(w, d)),
             item("Change extension...", () -> NewFiles.extension(w, d.path)),
             new SeparatorMenuItem(),
             item("Close", () -> close(w, List.of(d))),
