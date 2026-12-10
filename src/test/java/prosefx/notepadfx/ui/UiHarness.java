@@ -45,6 +45,17 @@ public final class UiHarness {
         pause(800);
         shoot(w, "A project clicked in the panes", "Its group in the tab list comes into view and unfolds; nothing is opened.");
 
+        fx(() -> { w.nav.follow(Path.of("C:/user/code/prosefx/notepadfx/pom.xml")); return null; });
+        pause(1200);
+        shoot(w, "Coding workspace: the prosefx organisation, all files and folders", "The Files pane shows everything; the buttons above the regex box narrow it.");
+        fx(() -> { w.nav.files.repos.setSelected(true); return null; });
+        pause(2500);
+        shoot(w, "Files: Git only", "Only folders that are git repositories (the repos of the organisation), each opening to its own files.");
+        fx(() -> { w.nav.files.repos.setSelected(false); w.nav.files.editable.setSelected(true); w.nav.files.recent.setSelected(true); return null; });
+        pause(3500);
+        shoot(w, "Files: Text and 7d together", "Only text files changed in the last 7 days, and the folders that hold them.");
+        fx(() -> { w.nav.files.editable.setSelected(false); w.nav.files.recent.setSelected(false); return null; });
+        pause(800);
         fx(() -> { hover(w, true); return null; });
         pause(400);
         shoot(w, "Pointer over a group header", "The count turns into a cross in the same slot.");
@@ -100,6 +111,12 @@ public final class UiHarness {
         shoot(w, "Moved to a project", "Move to a project... took the draft out of Temp; the tab is now in the group of its new folder.");
         Files.deleteIfExists(tmpSession);
         Files.deleteIfExists(tmpSession.getParent());
+
+        fx(() -> { Windows.session.outlineBelow(true); w.layoutPanes(); return null; });
+        pause(1000);
+        shoot(w, "Outline under the open files (setting)", "One column for the open files and the outline, a vertical split; the right side is free for the text.");
+        fx(() -> { Windows.session.outlineBelow(false); w.layoutPanes(); return null; });
+        pause(600);
 
         var groups = fx(() -> w.tabs.rows.stream().filter(r -> r instanceof TabRow.Header).count());
         fx(() -> { w.tabs.rows.stream().filter(r -> r instanceof TabRow.Header).map(r -> (TabRow.Header) r).findFirst().ifPresent(h -> w.tabs.toggle(h.group())); return null; });

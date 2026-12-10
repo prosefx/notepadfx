@@ -9,7 +9,7 @@ import javafx.scene.layout.*;
 
 /** The workspaces in three bands (coding, office, journals/scratchpads), each with an icon and the number of tabs open in it. */
 final class WorkspacePane {
-    record Band(String title) {}
+    record Band(String title, WorkspaceCatalog.Kind kind) {}
 
     final MainWindow w;
     final NavPanel nav;
@@ -50,7 +50,7 @@ final class WorkspacePane {
         var rows = new ArrayList<Object>();
         WorkspaceCatalog.Kind last = null;
         for (var ws : nav.catalog()) {
-            if (ws.kind() != last) { rows.add(new Band(ws.kind().band)); last = ws.kind(); }
+            if (ws.kind() != last) { rows.add(new Band(ws.kind().band, ws.kind())); last = ws.kind(); }
             rows.add(ws);
         }
         quiet = true;
@@ -85,9 +85,9 @@ final class WorkspacePane {
             if (empty || row == null) return;
             if (row instanceof Band b) {
                 var l = new Label(b.title().toUpperCase());
-                l.getStyleClass().add("np-section-title");
+                l.setStyle("-fx-background-color: " + bandColour(b.kind()) + "; -fx-text-fill: white; -fx-font-size: 10.5px; -fx-font-weight: bold; -fx-background-radius: 3; -fx-padding: 2 7 2 7;");
                 setGraphic(l);
-                setStyle("-fx-padding: 8 4 2 4;");
+                setStyle("-fx-padding: 8 4 3 2;");
                 return;
             }
             var ws = (WorkspaceCatalog.Ws) row;
@@ -114,6 +114,11 @@ final class WorkspacePane {
             box.setAlignment(Pos.CENTER_LEFT);
             setGraphic(box);
             setTooltip(new Tooltip(ws.dir().toString()));
+        }
+
+        /** The bands of the design sketch: slate for coding, brown for office, blue for journals. */
+        static String bandColour(WorkspaceCatalog.Kind k) {
+            return switch (k) { case CODING -> "#556677"; case OFFICE -> "#8a5a2b"; case JOURNAL -> "#4a6a8a"; };
         }
 
         static String colour(WorkspaceCatalog.Ws ws) {

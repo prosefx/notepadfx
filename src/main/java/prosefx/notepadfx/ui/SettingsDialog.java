@@ -18,6 +18,7 @@ final class SettingsDialog {
         var paras = check("Outline shows paragraphs", s.outlineParagraphs());
         var nav = check("Files panes visible in this window (F7)", w.state.navVisible());
         var toc = check("Outline visible in this window (F8)", w.state.tocVisible());
+        var below = check("Outline under the open files, not in a column of its own (more width for the text)", s.outlineBelow());
         // asking the registry runs reg.exe twice: done off the UI thread, the two boxes wait for the answer (null: not known yet)
         var menu = check("\"Open with notepadfx\" in Explorer's right-click menu (checking...)", false);
         var assoc = check("Open .md, .markdown and .txt files with notepadfx (Windows asks you to confirm once) (checking...)", false);
@@ -58,6 +59,7 @@ final class SettingsDialog {
         grid.add(paras, 0, 5, 2, 1);
         grid.add(nav, 0, 6, 2, 1);
         grid.add(toc, 0, 7, 2, 1);
+        grid.add(below, 0, 14, 2, 1);
         grid.add(menu, 0, 9, 2, 1);
         grid.add(assoc, 0, 10, 2, 1);
         grid.addRow(11, new Label("Other editor"), editor);
@@ -94,7 +96,10 @@ final class SettingsDialog {
             }
         });
         if (nav.isSelected() != w.state.navVisible()) w.toggleNav();
+        var layoutChanged = below.isSelected() != Boolean.TRUE.equals(s.outlineBelow());
+        s.outlineBelow(below.isSelected());
         if (toc.isSelected() != w.state.tocVisible()) w.toggleToc();
+        if (layoutChanged) Windows.ALL.forEach(x -> { x.snapshot(); x.layoutPanes(); });
         Windows.ALL.forEach(x -> { x.area.reapply(); x.toc.rebuild(); });
         Windows.persist();
     }

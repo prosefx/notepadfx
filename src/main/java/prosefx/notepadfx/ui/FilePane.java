@@ -1,16 +1,24 @@
 package prosefx.notepadfx.ui;
 
 import java.nio.file.*;
+import java.util.List;
 import javafx.application.Platform;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.*;
 
 final class FilePane {
     final MainWindow w;
     final NavPanel nav;
     final TreeView<Path> tree = new TreeView<>();
     final TextField filter = Section.filter("Filter files (regex)");
+    final ToggleButton repos = toggle("Git", "Only folders that are git repositories");
+    final ToggleButton projects = toggle("Proj", "Only proj projects: a folder with a proj.json or a prp folder");
+    final ToggleButton editable = toggle("Text", "Only files notepadfx can edit (text, markdown, code, data)");
+    final ToggleButton open = toggle("Open", "Only files open in this window");
+    final ToggleButton recent = toggle("7d", "Only files changed in the last 7 days");
+    final ToggleButton folders = toggle("Dirs", "Folders only");
+    final FlowPane buttons = new FlowPane(3, 3, repos, projects, editable, open, recent, folders);
     final VBox node;
     String root;
     int generation;
@@ -26,7 +34,22 @@ final class FilePane {
         tree.setContextMenu(FileMenu.forTree(w, tree, this::reload));
         filter.textProperty().subscribe(t -> filterChanged());
         filter.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.DOWN) { tree.requestFocus(); tree.getSelectionModel().selectFirst(); } });
-        node = Section.pane(Section.header("Files"), filter, tree);
+        for (var b : List.of(repos, projects, editable, open, recent, folders)) b.selectedProperty().subscribe(x -> reload());
+        buttons.setPadding(new javafx.geometry.Insets(2, 0, 2, 0));
+        node = Section.pane(Section.header("Files"), buttons, filter, tree);
+    }
+
+    static ToggleButton toggle(String text, String tip) {
+        var b = new ToggleButton(text);
+        b.getStyleClass().add("np-filter-toggle");
+        b.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        b.setTooltip(new Tooltip(tip));
+        b.setFocusTraversable(false);
+        return b;
+    }
+
+    FileFilter buttonsNow() {
+        return new FileFilter(repos.isSelected(), projects.isSelected(), editable.isSelected(), open.isSelected(), recent.isSelected(), folders.isSelected());
     }
 
     void openSelected() {
@@ -48,34 +71,18 @@ final class FilePane {
         reload();
     }
 
-    /** In a coding workspace a project is an organisation and its repositories appear here, the ones with something open; anywhere else the folder's own tree. */
-    TreeItem<Path> rootOf(Path dir) {
-        var ws = nav.current();
-        if (ws == null || ws.kind() != WorkspaceCatalog.Kind.CODING) return new FileTreeItem(dir);
-        var repos = new java.util.TreeSet<Path>();
-        var direct = false;
-        for (var f : nav.openFiles()) {
-            var p = f.toAbsolutePath().normalize();
-            if (!p.startsWith(dir) || p.equals(dir)) continue;
-            var rel = dir.relativize(p);
-            if (rel.getNameCount() < 2) { direct = true; continue; }
-            repos.add(dir.resolve(rel.getName(0)));
-        }
-        if (repos.isEmpty() || direct) return new FileTreeItem(dir);
-        var top = new TreeItem<>(dir);
-        for (var r : repos) { var item = new FileTreeItem(r); item.setExpanded(true); top.getChildren().add(item); }
-        return top;
-    }
-
     void reload() {
         var gen = ++generation;
         if (root == null) { tree.setRoot(null); return; }
         var dir = Path.of(root);
-        var regex = filter.getText();
-        if (regex.isBlank()) { tree.setRoot(rootOf(dir)); tree.getRoot().setExpanded(true); return; }
+        var f = buttonsNow();
+        var regex = !filter.getText().isBlank();
         var match = Filter.of(filter).test();
+        var openNow = new java.util.HashSet<Path>();
+        nav.openFiles().forEach(p -> openNow.add(p.toAbsolutePath().normalize()));
+        if (!f.any() && !regex) { tree.setRoot(new FileTreeItem(dir)); tree.getRoot().setExpanded(true); return; }
         Thread.ofVirtual().start(() -> {
-            var found = FileTreeItem.filtered(dir, match);
+            var found = FilteredFiles.build(dir, f, match, regex, openNow);
             Platform.runLater(() -> { if (gen == generation) tree.setRoot(found); });
         });
     }

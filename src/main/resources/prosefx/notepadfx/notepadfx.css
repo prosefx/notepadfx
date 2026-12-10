@@ -92,6 +92,9 @@
     -fx-background-color: -np-chip; -fx-text-fill: -np-chip-text; -fx-background-radius: 4;
     -fx-padding: 0 5 0 5; -fx-font-size: 11px; -fx-font-weight: bold;
 }
+.np-filter-toggle { -fx-background-color: transparent; -fx-text-fill: -np-muted; -fx-padding: 1 5 1 5; -fx-font-size: 10px; -fx-border-color: -np-faint; -fx-border-radius: 3; -fx-background-radius: 3; }
+.np-filter-toggle:hover { -fx-text-fill: -np-text; }
+.np-filter-toggle:selected { -fx-background-color: -np-accent; -fx-text-fill: white; -fx-border-color: -np-accent; }
 .np-dirty { -fx-text-fill: -np-accent; -fx-font-size: 10px; }
 .np-tab-close { -fx-background-color: transparent; -fx-text-fill: -np-faint; -fx-padding: 0 3 0 3; -fx-font-size: 11px; }
 .np-tab-close:hover { -fx-text-fill: -np-text; -fx-background-color: -np-hover; -fx-background-radius: 4; }

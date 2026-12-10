@@ -24,6 +24,8 @@ public final class MainWindow {
     final EditorArea area;
     StatusBar status;
     final SplitPane split = new SplitPane();
+    /** The open files and, when the setting says so, the outline under them. */
+    final SplitPane tabsColumn = new SplitPane();
     final BorderPane root = new BorderPane();
 
     MainWindow(WindowState state) {
@@ -40,6 +42,8 @@ public final class MainWindow {
         SplitPane.setResizableWithParent(nav.node, false);
         SplitPane.setResizableWithParent(tabs.node, false);
         SplitPane.setResizableWithParent(toc.node, false);
+        SplitPane.setResizableWithParent(tabsColumn, false);
+        tabsColumn.setOrientation(javafx.geometry.Orientation.VERTICAL);
         layoutPanes();
         var scene = new Scene(root, state.width(), state.height());
         scene.getStylesheets().add(Theme.css());
@@ -85,9 +89,15 @@ public final class MainWindow {
     void layoutPanes() {
         var items = new ArrayList<Node>();
         if (state.navVisible()) items.add(nav.node);
-        items.add(tabs.node);
+        var below = outlineBelow();
+        tabsColumn.getItems().clear();
+        if (below) {
+            tabsColumn.getItems().add(tabs.node);
+            if (state.tocVisible()) { tabsColumn.getItems().add(toc.node); tabsColumn.setDividerPositions(0.55); }
+            items.add(tabsColumn);
+        } else items.add(tabs.node);
         items.add(area.node);
-        if (state.tocVisible()) items.add(toc.node);
+        if (state.tocVisible() && !below) items.add(toc.node);
         split.getItems().setAll(items);
         placeDividers();
         Platform.runLater(this::placeDividers);
@@ -99,7 +109,7 @@ public final class MainWindow {
         var i = 0;
         if (state.navVisible()) split.setDividerPosition(i++, (x += state.navWidth()) / w);
         split.setDividerPosition(i++, (x += state.tabsWidth()) / w);
-        if (state.tocVisible()) split.setDividerPosition(i, 1 - state.tocWidth() / w);
+        if (state.tocVisible() && !outlineBelow()) split.setDividerPosition(i, 1 - state.tocWidth() / w);
     }
 
     void restoreGeometry() {
@@ -121,7 +131,7 @@ public final class MainWindow {
             if (state.navVisible() && nav.node.getWidth() > 0) state.navWidth(nav.node.getWidth());
             if (state.navVisible() && nav.node.getHeight() > 0) state.navSplit(new ArrayList<>(java.util.Arrays.stream(nav.node.getDividerPositions()).boxed().toList()));
             if (tabs.node.getWidth() > 0) state.tabsWidth(tabs.node.getWidth());
-            if (state.tocVisible() && toc.node.getWidth() > 0) state.tocWidth(toc.node.getWidth());
+            if (state.tocVisible() && !outlineBelow() && toc.node.getWidth() > 0) state.tocWidth(toc.node.getWidth());
         }
         state.files(new ArrayList<>(tabs.docs().stream().map(d -> d.path.toString()).toList()));
         state.activeFile(active.get() == null ? null : active.get().path.toString());
@@ -178,6 +188,8 @@ public final class MainWindow {
     }
 
     void toggleNav() { state.navVisible(!state.navVisible()); snapshot(); layoutPanes(); }
+
+    static boolean outlineBelow() { return Boolean.TRUE.equals(Windows.session.outlineBelow()); }
 
     void toggleToc() { state.tocVisible(!state.tocVisible()); snapshot(); layoutPanes(); }
 
