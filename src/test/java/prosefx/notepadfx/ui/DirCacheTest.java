@@ -24,7 +24,7 @@ class DirCacheTest {
     }
 
     @Test void driveAndNetworkPathsAreSlowAndWsinfoCanMarkOthers() {
-        assertTrue(Slow.looksSlow("G:\\Shared drives\\Legal\\a"));
+        assertTrue(Slow.looksSlow("G:\\Shared drives\\Documents\\a"));
         assertTrue(Slow.looksSlow("G:\\My Drive"));
         assertTrue(Slow.looksSlow("\\\\server\\share\\x"));
         assertFalse(Slow.looksSlow("C:\\user\\code"));
