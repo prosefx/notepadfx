@@ -12,7 +12,7 @@ final class GroupMenu {
         var menu = new ContextMenu();
         var dir = h.project().dir();
         if (dir != null) menu.getItems().add(item("New file in " + h.project().name() + "...", () -> NewFiles.inFolder(s.w, dir, "untitled.md")));
-        menu.getItems().add(item("New scratch file", () -> NewFiles.scratch(s.w)));
+        menu.getItems().add(item("New scratch file", () -> ScratchFiles.create(s.w)));
         menu.getItems().add(new javafx.scene.control.SeparatorMenuItem());
         menu.getItems().addAll(
             item(h.folded() ? "Unfold" : "Fold", () -> s.toggle(h.group())),

@@ -20,12 +20,17 @@ record ProjectInfo(Path dir, String name, String icon, String uuid) {
     static ProjectInfo of(Path file) {
         var dir = file.toAbsolutePath().normalize().getParent();
         if (dir == null) return NONE;
-        var scratch = NewFiles.scratchDir().toAbsolutePath().normalize();
-        if (dir.startsWith(scratch)) return new ProjectInfo(scratch, "Scratch", null, "scratch");
+        var scratch = ScratchFiles.dir().toAbsolutePath().normalize();
+        if (dir.equals(scratch)) return new ProjectInfo(scratch, "Scratch", null, "scratch");
+        var daily = ScratchFiles.dailyDir().toAbsolutePath().normalize();
+        if (dir.equals(daily)) return new ProjectInfo(daily, "Daily", null, "daily");
         var known = CACHE.get(dir);
         if (known != null) return known;
         var found = lookup(dir);
-        if (found == null) found = dir.getFileName() == null ? NONE : new ProjectInfo(dir, dir.getFileName().toString(), null, null);
+        if (found == null) {
+            var home = dir.getFileName() != null && dir.getFileName().toString().equals("prp") && dir.getParent() != null ? dir.getParent() : dir;
+            found = home.getFileName() == null ? NONE : new ProjectInfo(home, home.getFileName().toString(), null, null);
+        }
         CACHE.put(dir, found);
         return found;
     }
@@ -37,6 +42,9 @@ record ProjectInfo(Path dir, String name, String icon, String uuid) {
         }
         return null;
     }
+
+    /** The project whose proj.json sits in exactly this folder, or null. */
+    static ProjectInfo at(Path dir) { return read(dir.resolve("prp").resolve("proj.json")); }
 
     private static ProjectInfo read(Path json) {
         try {

@@ -8,7 +8,7 @@ import javafx.scene.control.*;
 
 final class FileMenu {
     static ContextMenu forWorkspaces(MainWindow w, WorkspacePane pane) {
-        Supplier<Path> sel = () -> value(pane.tree.getSelectionModel().getSelectedItem());
+        Supplier<Path> sel = pane::selectedDir;
         var remove = item("Remove from workspaces", () -> {
             var p = sel.get();
             var ws = p == null ? null : Workspaces.of(p.toString());

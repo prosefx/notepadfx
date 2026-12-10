@@ -30,8 +30,14 @@ class NewFilesTest {
         assertEquals(p, ProjectInfo.of(dir.resolve("b.txt")));
     }
 
+    @Test void aFileInAPrpFolderWithoutProjJsonBelongsToTheFolderAboveIt(@TempDir Path tmp) throws Exception {
+        var prp = Files.createDirectories(tmp.resolve("old project/prp"));
+        ProjectInfo.forget();
+        assertEquals("old project", ProjectInfo.of(prp.resolve("000100-x.md")).name());
+    }
+
     @Test void scratchFilesFormTheScratchGroup() {
-        var p = ProjectInfo.of(NewFiles.scratchDir().resolve("scratch-1.md"));
+        var p = ProjectInfo.of(ScratchFiles.dir().resolve("scratch___1.md"));
         assertEquals("Scratch", p.name());
     }
 }

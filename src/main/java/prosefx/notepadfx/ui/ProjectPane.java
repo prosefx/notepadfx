@@ -1,7 +1,6 @@
 package prosefx.notepadfx.ui;
 
 import java.nio.file.*;
-import java.util.Comparator;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
@@ -13,17 +12,18 @@ final class ProjectPane {
     final TextField filter = Section.filter("Filter projects (regex)");
     final VBox node;
     boolean quiet;
+    final java.util.Map<Path, WorkspaceCatalog.Proj> info = new java.util.HashMap<>();
 
     ProjectPane(MainWindow w, NavPanel nav) {
         this.w = w;
         this.nav = nav;
         list.getStyleClass().add("np-list");
-        list.setCellFactory(v -> new PathListCell());
-        list.getSelectionModel().selectedItemProperty().subscribe(p -> { if (p != null && !quiet) nav.projectChosen(p.toString()); });
+        list.setCellFactory(v -> new ProjectCell(this));
+        list.getSelectionModel().selectedItemProperty().subscribe(p -> { if (p != null && !quiet) { nav.projectChosen(p.toString()); w.tabs.reveal(p); } });
         list.setContextMenu(FileMenu.forList(w, list, this::reload));
         filter.textProperty().subscribe(t -> filterChanged());
         filter.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.DOWN) { list.requestFocus(); list.getSelectionModel().selectFirst(); } });
-        node = Section.pane(Section.header("Projects"), filter, list);
+        node = Section.pane(Section.header("Organization/Projects"), filter, list);
     }
 
     void filterChanged() {
@@ -33,19 +33,18 @@ final class ProjectPane {
     }
 
     void reload() {
-        var ws = Workspaces.of(w.state.workspace());
+        var ws = nav.current();
+        var saved = Workspaces.of(w.state.workspace());
         quiet = true;
         try {
+            info.clear();
             if (ws == null) { list.getItems().clear(); return; }
-            if (!filter.getText().equals(ws.projectFilter())) filter.setText(ws.projectFilter());
-            var match = matcher(ws.projectFilter());
+            if (saved != null && !filter.getText().equals(saved.projectFilter())) filter.setText(saved.projectFilter());
+            var match = matcher(filter.getText());
             Filter.of(filter);
-            try (var s = Files.list(Path.of(ws.path()))) {
-                list.getItems().setAll(s.filter(Files::isDirectory).filter(p -> match.test(p.getFileName().toString()))
-                    .sorted(Comparator.comparing(p -> p.getFileName().toString().toLowerCase())).toList());
-            } catch (Exception e) {
-                list.getItems().clear();
-            }
+            var shown = WorkspaceCatalog.projects(ws, nav.openFiles(), NavPanel.fxtermTemp()).stream().filter(p -> match.test(p.label())).toList();
+            shown.forEach(p -> info.put(p.dir(), p));
+            list.getItems().setAll(shown.stream().map(WorkspaceCatalog.Proj::dir).toList());
             select(w.state.project());
         } finally {
             quiet = false;

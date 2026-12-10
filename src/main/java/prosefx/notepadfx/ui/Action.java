@@ -28,7 +28,8 @@ public enum Action {
     TODAY(F1, true, "Today's journal", Journals::today),
     DAY_BEFORE(F2, true, "Day before", w -> Journals.step(w, -1)),
     DAY_AFTER(F3, true, "Day after", w -> Journals.step(w, 1)),
-    LOCK(F4, true, "Lock file", MainWindow::toggleLock);
+    LOCK(F4, true, "Lock file", MainWindow::toggleLock),
+    SCRATCH(F11, true, "New scratch", ScratchFiles::create);
 
     public final KeyCode key;
     public final boolean shift;

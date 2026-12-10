@@ -1,5 +1,6 @@
 package prosefx.notepadfx.ui;
 
+import prosefx.notepadfx.sys.Journal;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.function.*;
@@ -28,8 +29,10 @@ final class TabRows {
             byGroup.computeIfAbsent(project.key(), k -> new ArrayList<>()).add(p);
         }
         var groups = new ArrayList<>(byGroup.keySet());
+        var appeared = new HashMap<String, Integer>();
+        groups.forEach(k -> appeared.put(k, appeared.size()));
         groups.sort(Comparator.comparingInt((String k) -> k.isEmpty() ? 2 : order.contains(k) ? 0 : 1)
-            .thenComparingInt(k -> order.contains(k) ? order.indexOf(k) : groups.indexOf(k)));
+            .thenComparingInt(k -> order.contains(k) ? order.indexOf(k) : appeared.get(k)));
         var rows = new ArrayList<TabRow>();
         for (var key : groups) {
             var files = byGroup.get(key);
@@ -47,6 +50,7 @@ final class TabRows {
             var prp = PrpName.of(p);
             if (prp.isPresent()) byNumber.computeIfAbsent(prp.get().number(), k -> new ArrayList<>()).add(p); else plain.add(p);
         }
+        plain.sort((Comparator<Path>) TabRows::within);
         for (var entry : byNumber.entrySet()) {
             var all = entry.getValue();
             var mains = all.stream().filter(p -> PrpName.of(p).get().main()).sorted().toList();
@@ -61,6 +65,16 @@ final class TabRows {
             for (var s : subs) rows.add(new TabRow.Tab(key, s, PrpName.of(s).get(), hangs));
         }
         for (var p : plain) rows.add(new TabRow.Tab(key, p, null, false));
+    }
+
+    /** Scratch tabs first by number, then dated journal files newest first, then everything else as opened. */
+    static int rank(Path p) { return ScratchFiles.number(p).isPresent() ? 0 : Journal.dayOf(Journal.PATTERN, p).isPresent() ? 1 : 2; }
+
+    static int within(Path a, Path b) {
+        var ra = rank(a);
+        if (ra != rank(b)) return Integer.compare(ra, rank(b));
+        return ra == 0 ? Integer.compare(ScratchFiles.number(a).getAsInt(), ScratchFiles.number(b).getAsInt())
+            : ra == 1 ? b.getFileName().toString().compareTo(a.getFileName().toString()) : 0;
     }
 
     /** The open files in the order the list shows them (folded groups included). */

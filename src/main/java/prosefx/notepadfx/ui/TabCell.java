@@ -31,7 +31,7 @@ final class TabCell extends ListCell<TabRow> {
 
     void clicked(MouseEvent e) {
         switch (getItem()) {
-            case TabRow.Header h when e.getButton() == MouseButton.PRIMARY -> strip.toggle(h.group());
+            case TabRow.Header h when e.getButton() == MouseButton.PRIMARY -> { strip.toggle(h.group()); if (h.project().dir() != null) strip.w.nav.follow(h.project().dir()); }
             case TabRow.Ghost g when e.getButton() == MouseButton.PRIMARY -> strip.openGhost(g);
             case TabRow.Tab t when e.getButton() == MouseButton.MIDDLE -> Docs.find(t.path()).ifPresent(this::closeDoc);
             case null, default -> { }
@@ -40,6 +40,11 @@ final class TabCell extends ListCell<TabRow> {
 
     void closeDoc(Doc d) {
         if (Prompts.confirmClose(strip.w, List.of(d))) strip.remove(d);
+    }
+
+    void closeGroup(TabRow.Header h) {
+        var docs = strip.docsOf(h.group());
+        if (!docs.isEmpty() && Prompts.confirmClose(strip.w, docs)) docs.forEach(strip::remove);
     }
 
     void dragStart(MouseEvent e) {
@@ -105,7 +110,7 @@ final class TabCell extends ListCell<TabRow> {
         var edge = line && !mark.after() && row instanceof TabRow.Header ? "-fx-border-color: #1f6feb; -fx-border-width: 3 0 0 0;"
             : line && mark.after() && last ? "-fx-border-color: #1f6feb; -fx-border-width: 0 0 3 0;" : null;
         switch (row) {
-            case TabRow.Header h -> { setGraphic(RowViews.header(strip, h)); setStyle("-fx-padding: 2 4 0 4;" + (edge == null ? "" : edge)); }
+            case TabRow.Header h -> { setGraphic(RowViews.header(strip, h, hoverProperty(), () -> closeGroup(h))); setStyle("-fx-padding: 2 4 0 4;" + (edge == null ? "" : edge)); }
             case TabRow.Ghost g -> {
                 setGraphic(RowViews.ghost(g, color));
                 setTooltip(new Tooltip("Not open: click to open " + g.file()));

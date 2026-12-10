@@ -1,18 +1,12 @@
 package prosefx.notepadfx.ui;
 
-import prosefx.notepadfx.sys.Home;
 import java.nio.file.*;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import javafx.scene.control.*;
 
 /** Making and renaming files from the tab list: in a project, in a PRP, beside a file, and scratch files that have no home of their own. */
 final class NewFiles {
     static final String DIGITS = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-
-    /** The folder every scratch file lives in; its tabs form the "Scratch" group. */
-    static Path scratchDir() { return Home.dir().resolve("scratch"); }
 
     /** The next free slot of a PRP (01, 02 ... 0Z, 10 ...), after the highest one used; ZZ is the session logs and is never counted. */
     static String nextSlot(Collection<String> used) {
@@ -48,13 +42,6 @@ final class NewFiles {
         create(w, dir.resolve(prp.number() + slot + "-" + fileName(typed.strip().replace(' ', '_'))));
     }
 
-    static void scratch(MainWindow w) {
-        var dir = scratchDir();
-        var stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd_HHmmss"));
-        try { Files.createDirectories(dir); } catch (Exception e) { Prompts.error(w, "Could not make " + dir, e); return; }
-        create(w, dir.resolve("scratch-" + stamp + ".md"));
-    }
-
     static void create(MainWindow w, Path p) {
         try {
             Files.createDirectories(p.getParent());
@@ -77,7 +64,7 @@ final class NewFiles {
 
     /** The "+" of the list: a scratch file at once, or a file beside the one being edited. */
     static ContextMenu plusMenu(MainWindow w) {
-        var m = new ContextMenu(FileMenu.item("New scratch file", () -> scratch(w)));
+        var m = new ContextMenu(FileMenu.item("New scratch file", () -> ScratchFiles.create(w)));
         var d = w.active.get();
         if (d != null) m.getItems().add(FileMenu.item("New file next to " + d.name() + "...", () -> inFolder(w, d.path.getParent(), "untitled.md")));
         return m;

@@ -8,7 +8,7 @@ final class Focus {
         var stops = new ArrayList<Runnable>();
         var owners = new ArrayList<Node>();
         if (w.state.navVisible()) {
-            stops.add(() -> w.nav.workspaces.tree.requestFocus()); owners.add(w.nav.workspaces.node);
+            stops.add(() -> w.nav.workspaces.list.requestFocus()); owners.add(w.nav.workspaces.node);
             stops.add(() -> w.nav.projects.filter.requestFocus()); owners.add(w.nav.projects.node);
             stops.add(() -> w.nav.files.filter.requestFocus()); owners.add(w.nav.files.node);
         }

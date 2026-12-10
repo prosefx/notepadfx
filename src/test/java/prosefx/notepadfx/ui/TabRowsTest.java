@@ -66,6 +66,14 @@ class TabRowsTest {
         assertEquals(List.of(f("ledger", "prp/001300-a.md"), f("ledger", "z.md"), f("billing", "b.md")), TabRows.order(docs, List.of(), TabRowsTest::project));
     }
 
+    @Test void manyGroupsSortWithoutTheComparatorReadingTheListItSorts() {
+        var docs = new ArrayList<Path>();
+        for (var i = 0; i < 80; i++) docs.add(Path.of("/w/p" + i + "/a.md"));
+        var b = TabRows.build(docs, List.of(), Set.of(), p -> true, p -> new ProjectInfo(p.getParent(), "p", null, null), p -> Optional.empty());
+        assertEquals(80, b.groups().size());
+        assertEquals(docs.getFirst().getParent().toString(), b.groups().getFirst());
+    }
+
     @Test void prpNamesOldAndNewAndOnlyInsideAPrpFolder() {
         assertEquals("13", PrpName.of(f("l", "prp/001300-x_y.md")).get().badge());
         assertEquals("x y", PrpName.of(f("l", "prp/001300-x_y.md")).get().text());

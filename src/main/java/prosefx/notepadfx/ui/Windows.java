@@ -22,6 +22,7 @@ public final class Windows {
         else for (var ws : List.copyOf(s.windows())) open(ws);
         if (!args.isEmpty()) handle(args);
         if (standalone) exitWhenClosed(args);
+        else Platform.runLater(() -> ScratchFiles.sweep(ScratchFiles.dir(), Docs.all().stream().map(d -> d.path.toAbsolutePath().normalize()).collect(java.util.stream.Collectors.toSet()), java.time.Instant.now()));
     }
 
     static void exitWhenClosed(List<String> args) {

@@ -1,6 +1,10 @@
 package prosefx.notepadfx.ui;
 
 import prosefx.notepadfx.doc.Doc;
+import prosefx.notepadfx.sys.Journal;
+import java.time.format.*;
+import java.nio.file.Path;
+import java.util.Locale;
 import javafx.beans.binding.Bindings;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.geometry.Pos;
@@ -12,7 +16,8 @@ import javafx.scene.layout.*;
 /** What each kind of line of the tab list looks like. */
 final class RowViews {
 
-    static Node header(TabStrip s, TabRow.Header h) {
+    /** A project's header; its count turns into a cross, in the same place, while the pointer is over it. */
+    static Node header(TabStrip s, TabRow.Header h, ObservableBooleanValue hover, Runnable close) {
         var arrow = new Label(h.folded() ? "▸" : "▾");
         arrow.setMinWidth(12);
         var name = new Label(h.project().name());
@@ -20,16 +25,25 @@ final class RowViews {
         name.getStyleClass().add("np-tab-name");
         var count = new Label(String.valueOf(h.count()));
         count.getStyleClass().add("np-dirty");
+        count.opacityProperty().bind(Bindings.when(hover).then(0.0).otherwise(1.0));
+        var x = new Button("✕");
+        x.getStyleClass().add("np-tab-close");
+        x.setFocusTraversable(false);
+        x.setOnAction(e -> close.run());
+        x.opacityProperty().bind(Bindings.when(hover).then(1.0).otherwise(0.0));
+        x.mouseTransparentProperty().bind(Bindings.not(hover));
+        var slot = new StackPane(count, x);
+        slot.setMinWidth(26);
         var spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        var box = new HBox(6, arrow, icon(s, h.project()), name, spacer, count);
+        var box = new HBox(6, arrow, icon(s, h.project()), name, spacer, slot);
         box.setAlignment(Pos.CENTER_LEFT);
         box.setStyle("-fx-background-color: " + h.project().color() + "33; -fx-background-radius: 4; -fx-padding: 4 6 4 6;");
         return box;
     }
 
     static Node icon(TabStrip s, ProjectInfo p) {
-        var img = IconCache.get(p, 16, s.list::refresh);
+        var img = IconLibrary.forProject(p, 16);
         if (img != null) return new ImageView(img);
         var tile = new Label(p.dir() == null ? "·" : p.name().substring(0, 1).toUpperCase());
         tile.setMinSize(16, 16);
@@ -40,8 +54,14 @@ final class RowViews {
 
     /** An open file: a tick off the group's line, the number badge (a PRP) and the name wrapped to the pane, a dirty dot and a close button. */
     static Node tab(TabRow.Tab t, Doc d, String color, ObservableBooleanValue showClose, Runnable close) {
-        var badge = t.prp() == null ? null : t.child() ? "·" + (t.prp().slot().equals("..") ? "" : t.prp().slot()) : t.prp().badge();
-        var text = t.prp() == null ? d.path.getFileName().toString() : t.prp().title();
+        var scratch = ScratchFiles.number(t.path());
+        var day = Journal.dayOf(Journal.PATTERN, t.path());
+        var badge = scratch.isPresent() ? String.valueOf(scratch.getAsInt())
+            : day.isPresent() ? day.get().getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+            : t.prp() == null ? null : t.child() ? "·" + (t.prp().slot().equals("..") ? "" : t.prp().slot()) : t.prp().badge();
+        var text = scratch.isPresent() ? hintOrScratch(t.path())
+            : day.isPresent() ? DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH).format(day.get())
+            : t.prp() == null ? d.path.getFileName().toString() : t.prp().title();
         var name = name(text);
         var dot = new Label("●");
         dot.getStyleClass().add("np-dirty");
@@ -57,6 +77,11 @@ final class RowViews {
         return line(t.child(), color, badge, t.prp() != null && (t.child() || !t.prp().main()), name, dot, x);
     }
 
+    private static String hintOrScratch(Path p) {
+        var h = ScratchFiles.hint(p);
+        return h.isEmpty() ? "scratch" : h;
+    }
+
     static Node ghost(TabRow.Ghost g, String color) {
         var name = name(g.prp().title());
         name.setStyle("-fx-font-style: italic; -fx-opacity: 0.6;");
@@ -68,7 +93,7 @@ final class RowViews {
         name.getStyleClass().add("np-tab-name");
         name.setWrapText(true);
         name.setMinHeight(Region.USE_PREF_SIZE);
-        name.setMinWidth(20);
+        name.setMinWidth(70);
         name.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(name, Priority.ALWAYS);
         return name;

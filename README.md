@@ -6,8 +6,9 @@ A fast markdown and text editor for the desktop, in JavaFX.
 
 *Screenshot of notepadfx 0.1.2, taken 2026-10-26. When the app looks different from this, take a new one and name it after the version shown.*
 
-- Workspaces, with a projects pane and a files pane, each with a regex filter.
-- Vertical tabs that show the whole file name, wrapped.
+- Workspaces in three bands (Coding Workspaces, Office Workspaces, Journals/Scratchpads), an Organization/Projects pane and a Files pane, each with a regex filter. Whatever is open is listed, with how many tabs, and the panes follow the file on screen. Workspaces are the folders you add, the code folders and groups known to [proj](https://github.com/littlejlib/proj), and your home folder; a `wsinfo.json` in a workspace folder can give it a name, an icon and a kind.
+- Vertical tabs grouped by project (the nearest `prp/proj.json`, else the folder), the whole file name wrapped, a PRP shown by its number with its own files hanging under it, groups and tabs that can be dragged and folded, and a cross on a group that closes its tabs. Project icons come from proj's icon cache.
+- Files are made from the New file box: a numbered scratch tab (the Notepad habit; nothing to name until you save it with F2), today's journal, or a named file in a folder. The tab menu makes a file beside this one or in this PRP, renames it and changes its extension.
 - An outline of the open file (headings, bullets and paragraphs) that wraps long entries and follows the caret.
 - Several windows in one process. Launching notepadfx again opens a new window in the running process; a tab can be dragged out into its own window, or between windows.
 - Keyboard first: every action is on a function key, and the legend along the bottom is clickable.
@@ -23,7 +24,7 @@ F1 settings, F2 save, F3 dictate (start, pause, resume), F4 close tab, F5 refres
 
 ## Daily journal
 
-Point Settings (F1) at a folder that holds one file per day, such as the journals folder of a notes graph, and give the file name pattern (default `yyyy_MM_dd.md`). `notepadfx journal` opens today's file, making it empty if it is not there yet, and works even when notepadfx is not running; `notepadfx journal -1` is yesterday, `+1` tomorrow, `notepadfx journal 2026-11-04` a given day. In the window, Shift+F1 is today and Shift+F2 / Shift+F3 step to the nearest day before and after that has a file.
+With no journal folder set, Shift+F1 opens today's file in notepadfx's own journal folder (`journals/journals` under its home folder, next to `pages` where scratch tabs live; Shift+F11 makes a scratch tab). Or point Settings (F1) at a folder that holds one file per day, such as the journals folder of a notes graph, and give the file name pattern (default `yyyy_MM_dd.md`). `notepadfx journal` opens today's file, making it empty if it is not there yet, and works even when notepadfx is not running; `notepadfx journal -1` is yesterday, `+1` tomorrow, `notepadfx journal 2026-11-04` a given day. In the window, Shift+F1 is today and Shift+F2 / Shift+F3 step to the nearest day before and after that has a file.
 
 ## Command line, for people and AI sessions
 

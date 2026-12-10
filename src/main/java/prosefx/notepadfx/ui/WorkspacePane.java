@@ -1,16 +1,19 @@
 package prosefx.notepadfx.ui;
 
-import prosefx.notepadfx.doc.*;
 import java.nio.file.Path;
+import java.util.*;
 import javafx.collections.ListChangeListener;
+import javafx.geometry.Pos;
 import javafx.scene.control.*;
-import javafx.scene.input.*;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.*;
 
+/** The workspaces in three bands (coding, office, journals/scratchpads), each with an icon and the number of tabs open in it. */
 final class WorkspacePane {
+    record Band(String title) {}
+
     final MainWindow w;
     final NavPanel nav;
-    final TreeView<Path> tree = new TreeView<>(new TreeItem<>());
+    final ListView<Object> list = new ListView<>();
     final VBox node;
     boolean quiet;
     /** Kept so that close() can take it off the app-wide list again: it held every closed window, with its documents and editors. */
@@ -21,14 +24,12 @@ final class WorkspacePane {
     WorkspacePane(MainWindow w, NavPanel nav) {
         this.w = w;
         this.nav = nav;
-        tree.setShowRoot(false);
-        tree.getStyleClass().add("np-tree");
-        tree.setCellFactory(t -> new PathCell(true));
-        tree.getSelectionModel().selectedItemProperty().subscribe(this::chosen);
-        tree.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ENTER) chosen(tree.getSelectionModel().getSelectedItem()); });
-        tree.setContextMenu(FileMenu.forWorkspaces(w, this));
+        list.getStyleClass().add("np-list");
+        list.setCellFactory(l -> new WorkspaceCell());
+        list.getSelectionModel().selectedItemProperty().subscribe(this::chosen);
+        list.setContextMenu(FileMenu.forWorkspaces(w, this));
         Workspaces.LIST.addListener(onList);
-        node = Section.pane(Section.header("Workspaces", Section.tool("+", "Add a workspace folder", this::add)), tree);
+        node = Section.pane(Section.header("Workspaces", Section.tool("+", "Add a workspace folder", this::add)), list);
         reload();
     }
 
@@ -37,28 +38,23 @@ final class WorkspacePane {
         if (dir != null) { Workspaces.add(dir); select(dir.toString()); }
     }
 
-    void chosen(TreeItem<Path> item) {
-        if (quiet || item == null || item.getValue() == null) return;
-        if (item.getParent() == tree.getRoot()) nav.workspaceChosen(item.getValue().toString());
-        else Docs.find(item.getValue()).ifPresent(w::show);
+    Path selectedDir() {
+        return list.getSelectionModel().getSelectedItem() instanceof WorkspaceCatalog.Ws ws ? ws.dir() : null;
+    }
+
+    void chosen(Object item) {
+        if (!quiet && item instanceof WorkspaceCatalog.Ws ws) nav.workspaceChosen(ws.dir().toString());
     }
 
     void reload() {
-        quiet = true;
-        try { rebuild(); } finally { quiet = false; }
-    }
-
-    void rebuild() {
-        var selected = w.state.workspace();
-        var roots = tree.getRoot().getChildren();
-        roots.clear();
-        for (var ws : Workspaces.LIST) {
-            var dir = Path.of(ws.path());
-            var item = new TreeItem<>(dir);
-            item.setExpanded(true);
-            roots.add(item);
+        var rows = new ArrayList<Object>();
+        WorkspaceCatalog.Kind last = null;
+        for (var ws : nav.catalog()) {
+            if (ws.kind() != last) { rows.add(new Band(ws.kind().band)); last = ws.kind(); }
+            rows.add(ws);
         }
-        selectQuietly(selected);
+        quiet = true;
+        try { list.getItems().setAll(rows); selectQuietly(w.state.workspace()); } finally { quiet = false; }
     }
 
     void select(String path) {
@@ -68,7 +64,61 @@ final class WorkspacePane {
 
     void selectQuietly(String path) {
         if (path == null) return;
-        tree.getRoot().getChildren().stream().filter(i -> i.getValue() != null && i.getValue().toString().equalsIgnoreCase(path))
-            .findFirst().ifPresent(i -> tree.getSelectionModel().select(i));
+        var was = quiet;
+        quiet = true;
+        try {
+            for (var i = 0; i < list.getItems().size(); i++) {
+                if (list.getItems().get(i) instanceof WorkspaceCatalog.Ws ws && ws.dir().toString().equalsIgnoreCase(path)) { list.getSelectionModel().select(i); list.scrollTo(i); break; }
+            }
+        } finally { quiet = was; }
+    }
+
+    /** One line: a band title, or a workspace with its icon (a coloured letter until it has one), its name and its open count. */
+    static final class WorkspaceCell extends ListCell<Object> {
+        @Override
+        protected void updateItem(Object row, boolean empty) {
+            super.updateItem(row, empty);
+            setText(null);
+            setGraphic(null);
+            setTooltip(null);
+            setStyle(null);
+            if (empty || row == null) return;
+            if (row instanceof Band b) {
+                var l = new Label(b.title().toUpperCase());
+                l.getStyleClass().add("np-section-title");
+                setGraphic(l);
+                setStyle("-fx-padding: 8 4 2 4;");
+                return;
+            }
+            var ws = (WorkspaceCatalog.Ws) row;
+            var img = IconLibrary.forWorkspace(ws, 16);
+            javafx.scene.Node tile;
+            if (img != null) tile = new javafx.scene.image.ImageView(img);
+            else {
+                var letter = new Label(ws.name().substring(0, 1).toUpperCase());
+                letter.setMinSize(16, 16);
+                letter.setAlignment(Pos.CENTER);
+                letter.setStyle("-fx-background-color: " + colour(ws) + "; -fx-text-fill: white; -fx-font-size: 10px; -fx-font-weight: bold; -fx-background-radius: 4;");
+                tile = letter;
+            }
+            var name = new Label(ws.name());
+            var spacer = new Region();
+            HBox.setHgrow(spacer, Priority.ALWAYS);
+            var box = new HBox(6, tile, name, spacer);
+            if (ws.open() > 0) {
+                var n = new Label(String.valueOf(ws.open()));
+                n.getStyleClass().add("np-dirty");
+                name.setStyle("-fx-font-weight: bold;");
+                box.getChildren().add(n);
+            }
+            box.setAlignment(Pos.CENTER_LEFT);
+            setGraphic(box);
+            setTooltip(new Tooltip(ws.dir().toString()));
+        }
+
+        static String colour(WorkspaceCatalog.Ws ws) {
+            var palette = new String[]{"#2b8a5a", "#c0622b", "#3b6fd6", "#9a4fc4", "#c2487a", "#1f8a9a", "#8a7a1f", "#5a6bd6"};
+            return palette[Math.floorMod(ws.name().hashCode(), palette.length)];
+        }
     }
 }

@@ -8,29 +8,27 @@ import java.time.LocalDate;
 final class Journals {
 
     static void today(MainWindow w) {
-        if (!configured(w)) return;
         var s = Windows.session;
-        try { Windows.open(Journal.open(s.journalFolder(), s.journalFile(), LocalDate.now())); }
+        try { Windows.open(Journal.open(folder(), s.journalFile(), LocalDate.now())); }
         catch (IOException e) { w.status.flash(e.getMessage()); }
     }
 
     /** Before (-1) or after (+1) the journal on screen, or before or after today when another file is on screen. Days with no file are skipped, so nothing is made. */
     static void step(MainWindow w, int direction) {
-        if (!configured(w)) return;
         var s = Windows.session;
         var open = w.active.get();
         var from = open == null ? null : Journal.dayOf(s.journalFile(), open.path).orElse(null);
-        var next = Journal.neighbour(s.journalFolder(), s.journalFile(), from == null ? LocalDate.now() : from, direction);
+        var next = Journal.neighbour(folder(), s.journalFile(), from == null ? LocalDate.now() : from, direction);
         if (next.isPresent()) Windows.open(next.get());
-        else w.status.flash("No " + (direction < 0 ? "earlier" : "later") + " journal in " + s.journalFolder());
+        else w.status.flash("No " + (direction < 0 ? "earlier" : "later") + " journal in " + folder());
     }
 
-    static boolean configured(MainWindow w) {
-        var folder = Windows.session.journalFolder();
-        if (folder != null && !folder.isBlank()) return true;
-        w.status.flash("Fill in Journal folder in Settings first");
-        SettingsDialog.show(w);
-        return false;
+    /** The Journal folder of Settings; when it is empty, notepadfx's own (made on first use), so Shift+F1 never asks. */
+    static String folder() {
+        var f = Windows.session.journalFolder();
+        if (f != null && !f.isBlank()) return f;
+        try { java.nio.file.Files.createDirectories(ScratchFiles.dailyDir()); } catch (IOException e) { /* Journal.open says so */ }
+        return ScratchFiles.dailyDir().toString();
     }
 
     private Journals() {}

@@ -48,7 +48,7 @@ final class TabStrip {
         });
         list.setOnDragDropped(e -> { if (e.getDragboard().hasContent(GROUP)) dropGroup(e, null, true); else dropDoc(e); e.consume(); });
         list.setPlaceholder(new Label(""));
-        items.addListener((ListChangeListener<Doc>) c -> rebuild());
+        items.addListener((ListChangeListener<Doc>) c -> { rebuild(); if (w.nav != null) w.nav.refreshOpen(); });
         filter.textProperty().subscribe(t -> rebuild());
         filter.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.ESCAPE) { filter.clear(); list.requestFocus(); e.consume(); } });
         VBox.setVgrow(list, Priority.ALWAYS);
@@ -56,7 +56,7 @@ final class TabStrip {
         plus.setOnAction(e -> NewFiles.plusMenu(w).show(plus, javafx.geometry.Side.BOTTOM, 0, 0));
         node = new VBox(Section.header("Open files", plus), filter, list);
         node.getStyleClass().add("np-pane");
-        node.setMinWidth(120);
+        node.setMinWidth(170);
     }
 
     List<Path> paths() { return items.stream().map(d -> d.path).toList(); }
@@ -81,12 +81,14 @@ final class TabStrip {
 
     /** The file of a PRP that is not open, found beside the open file of it. */
     Optional<Path> parentOf(Path sub) {
-        return parents.computeIfAbsent(sub, p -> {
-            var number = PrpName.of(p).map(PrpName::number).orElse("");
-            try (var files = Files.list(p.getParent())) {
-                return files.sorted().filter(x -> PrpName.of(x).filter(n -> n.main() && n.number().equals(number)).isPresent()).findFirst();
-            } catch (Exception e) { return Optional.empty(); }
-        });
+        var known = parents.get(sub);
+        if (known != null) return known;
+        var number = PrpName.of(sub).map(PrpName::number).orElse("");
+        try (var files = Files.list(sub.getParent())) {
+            var found = files.sorted().filter(x -> PrpName.of(x).filter(n -> n.main() && n.number().equals(number)).isPresent()).findFirst();
+            if (found.isPresent()) parents.put(sub, found);
+            return found;
+        } catch (Exception e) { return Optional.empty(); }
     }
 
     String colorOf(String group) { return projects.getOrDefault(group, ProjectInfo.NONE).color(); }
@@ -100,6 +102,20 @@ final class TabStrip {
         if (Objects.equals(m, mark)) return;
         mark = m;
         list.refresh();
+    }
+
+    /** A project chosen in the panes: its group comes into view and unfolds; nothing is opened. */
+    void reveal(Path projectDir) {
+        var dir = projectDir.toAbsolutePath().normalize();
+        for (var inside : new boolean[]{true, false}) for (var d : items) {
+            var p = ProjectInfo.of(d.path);
+            if (p.dir() != null && (inside ? p.dir().startsWith(dir) : dir.startsWith(p.dir()))) {
+                folded.remove(p.key());
+                rebuild();
+                for (var i = 0; i < rows.size(); i++) if (rows.get(i) instanceof TabRow.Header h && h.group().equals(p.key())) { list.scrollTo(i); return; }
+                return;
+            }
+        }
     }
 
     void toggle(String group) {
@@ -191,8 +207,11 @@ final class TabStrip {
     }
 
     void remove(Doc d) {
+        var path = d.path;
+        if (ScratchFiles.is(path) && d.dirty.get()) try { d.save(); } catch (Exception e) { return; }
         detach(d);
         Docs.close(d);
+        ScratchFiles.closed(path);
         w.nav.refreshOpen();
     }
 

@@ -66,6 +66,7 @@ final class Prompts {
 
     static void save(MainWindow w, Doc d) {
         if (d == null) return;
+        if (ScratchFiles.is(d.path)) { ScratchFiles.finalise(w, d); return; }
         if (d.missing() && !yes(w, "Write the file again?", d.path + " was deleted or moved on disk after it was opened here. Saving writes it again at this place.")) return;
         if (d.conflict()) {
             if (!yes(w, "Overwrite the newer file?", d.name() + " was changed on disk after you started editing it. Saving replaces that text with yours.")) return;
@@ -77,6 +78,7 @@ final class Prompts {
     static boolean confirmClose(MainWindow w, List<Doc> docs) {
         for (var d : docs) {
             if (!d.dirty.get()) continue;
+            if (ScratchFiles.is(d.path)) { try { d.save(); } catch (Exception e) { error(w, "Could not keep " + d.name(), e); return false; } continue; }
             w.show(d);
             var save = new ButtonType("Save", ButtonBar.ButtonData.YES);
             var discard = new ButtonType("Discard", ButtonBar.ButtonData.NO);

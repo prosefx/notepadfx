@@ -80,7 +80,7 @@ public final class MainWindow {
         stage.toFront();
     }
 
-    void activate(Doc d) { area.show(d); }
+    void activate(Doc d) { area.show(d); if (d != null) nav.follow(d.path); }
 
     void layoutPanes() {
         var items = new ArrayList<Node>();
@@ -186,10 +186,7 @@ public final class MainWindow {
         if (d != null) Windows.tearOff(d, stage.getX() + 160, stage.getY() + 60);
     }
 
-    void newFile() {
-        var p = Prompts.newFile(this);
-        if (p != null) Windows.open(p);
-    }
+    void newFile() { NewFileBox.show(this); }
 
     void openDialog() { Prompts.openFiles(this).forEach(Windows::open); }
 

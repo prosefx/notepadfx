@@ -48,12 +48,31 @@ final class FilePane {
         reload();
     }
 
+    /** In a coding workspace a project is an organisation and its repositories appear here, the ones with something open; anywhere else the folder's own tree. */
+    TreeItem<Path> rootOf(Path dir) {
+        var ws = nav.current();
+        if (ws == null || ws.kind() != WorkspaceCatalog.Kind.CODING) return new FileTreeItem(dir);
+        var repos = new java.util.TreeSet<Path>();
+        var direct = false;
+        for (var f : nav.openFiles()) {
+            var p = f.toAbsolutePath().normalize();
+            if (!p.startsWith(dir) || p.equals(dir)) continue;
+            var rel = dir.relativize(p);
+            if (rel.getNameCount() < 2) { direct = true; continue; }
+            repos.add(dir.resolve(rel.getName(0)));
+        }
+        if (repos.isEmpty() || direct) return new FileTreeItem(dir);
+        var top = new TreeItem<>(dir);
+        for (var r : repos) { var item = new FileTreeItem(r); item.setExpanded(true); top.getChildren().add(item); }
+        return top;
+    }
+
     void reload() {
         var gen = ++generation;
         if (root == null) { tree.setRoot(null); return; }
         var dir = Path.of(root);
         var regex = filter.getText();
-        if (regex.isBlank()) { tree.setRoot(new FileTreeItem(dir)); tree.getRoot().setExpanded(true); return; }
+        if (regex.isBlank()) { tree.setRoot(rootOf(dir)); tree.getRoot().setExpanded(true); return; }
         var match = Filter.of(filter).test();
         Thread.ofVirtual().start(() -> {
             var found = FileTreeItem.filtered(dir, match);
