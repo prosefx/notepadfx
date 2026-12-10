@@ -24,6 +24,7 @@ final class ProjectPane {
         filter.textProperty().subscribe(t -> filterChanged());
         filter.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.DOWN) { list.requestFocus(); list.getSelectionModel().selectFirst(); } });
         node = Section.pane(Section.header("Organization/Projects"), filter, list);
+        node.getStyleClass().add("np-p-prj");
     }
 
     void filterChanged() {

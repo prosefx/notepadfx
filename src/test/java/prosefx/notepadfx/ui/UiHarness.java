@@ -122,6 +122,10 @@ public final class UiHarness {
         fx(() -> { w.tabs.rows.stream().filter(r -> r instanceof TabRow.Header).map(r -> (TabRow.Header) r).findFirst().ifPresent(h -> w.tabs.toggle(h.group())); return null; });
         pause(600);
         shoot(w, "First group folded", groups + " groups; the first one shows only its header.");
+        fx(() -> { Windows.toggleTheme(); return null; });
+        pause(1200);
+        shoot(w, "Light theme", "The tinted panes in the light theme: pastel hues, the editor white, the frame a step darker.");
+        fx(() -> { Windows.toggleTheme(); return null; });
         report();
         Platform.runLater(() -> System.exit(0));
     }

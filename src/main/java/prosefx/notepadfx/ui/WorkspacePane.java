@@ -30,6 +30,7 @@ final class WorkspacePane {
         list.setContextMenu(FileMenu.forWorkspaces(w, this));
         Workspaces.LIST.addListener(onList);
         node = Section.pane(Section.header("Workspaces", Section.tool("+", "Add a workspace folder", this::add)), list);
+        node.getStyleClass().add("np-p-ws");
         reload();
     }
 

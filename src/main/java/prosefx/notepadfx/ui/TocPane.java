@@ -43,6 +43,7 @@ final class TocPane {
         node = Section.pane(Section.header("Outline",
             Section.tool("⊟", "Collapse all", () -> expand(tree.getRoot(), false)),
             Section.tool("⊞", "Expand all", () -> expand(tree.getRoot(), true))), kinds, regex, tree);
+        node.getStyleClass().add("np-p-out");
         node.setMinWidth(140);
         w.active.flatMap(Doc::editorProperty).flatMap(prosefx.notepadfx.editor.Editor::caret).addListener(onCaret);
         w.active.subscribe(this::attach);

@@ -55,7 +55,7 @@ final class TabStrip {
         var plus = Section.tool("+", "New file: scratch, or next to the open one", () -> { });
         plus.setOnAction(e -> NewFiles.plusMenu(w).show(plus, javafx.geometry.Side.BOTTOM, 0, 0));
         node = new VBox(Section.header("Open files", plus), filter, list);
-        node.getStyleClass().add("np-pane");
+        node.getStyleClass().addAll("np-pane", "np-p-tabs");
         node.setMinWidth(170);
     }
 

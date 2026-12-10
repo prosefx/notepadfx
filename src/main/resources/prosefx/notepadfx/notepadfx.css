@@ -1,8 +1,8 @@
 .np-root.dark {
-    -np-bg: #1e1e1e;
-    -np-side: #262626;
-    -np-ribbon: #202020;
-    -np-line: #333333;
+    -np-bg: #1f2329;
+    -np-side: #1a1d23;
+    -np-ribbon: #111318;
+    -np-line: #2c313a;
     -np-text: #dcddde;
     -np-muted: #8a8f98;
     -np-faint: #5c6370;
@@ -12,13 +12,17 @@
     -np-chip: #134e4a;
     -np-chip-text: #99f6e4;
     -np-field: #2a2a2a;
+    /* Option B, tinted panes: each pane family has its own faint hue and a thin coloured line on top */
+    -np-ws-bg: #19202e; -np-prj-bg: #172426; -np-files-bg: #221f19; -np-tabs-bg: #211b2b; -np-out-bg: #18241d;
+    -np-s-ws: #4f7cff; -np-s-prj: #2bb3a6; -np-s-files: #c9a24a; -np-s-tabs: #9a6bd6; -np-s-out: #4aa86a;
+    -np-head: rgba(255, 255, 255, 0.06);
 }
 
 .np-root.light {
     -np-bg: #ffffff;
-    -np-side: #f6f6f6;
-    -np-ribbon: #ececec;
-    -np-line: #e0e0e0;
+    -np-side: #f0f2f5;
+    -np-ribbon: #d5d9e0;
+    -np-line: #d3d8e0;
     -np-text: #2e3338;
     -np-muted: #6b7280;
     -np-faint: #a0a6ad;
@@ -28,6 +32,9 @@
     -np-chip: #ccfbf1;
     -np-chip-text: #115e59;
     -np-field: #ffffff;
+    -np-ws-bg: #e8effb; -np-prj-bg: #e4f3f1; -np-files-bg: #f6f0e2; -np-tabs-bg: #efe8f7; -np-out-bg: #e6f2e8;
+    -np-s-ws: #3b6fd6; -np-s-prj: #1f9a8f; -np-s-files: #b88a1f; -np-s-tabs: #7a52b8; -np-s-out: #2f8a55;
+    -np-head: rgba(0, 0, 0, 0.06);
 }
 
 .np-root {
@@ -65,7 +72,14 @@
 .np-ribbon-button:hover, .np-tool:hover { -fx-background-color: -np-hover; -fx-text-fill: -np-text; }
 
 .np-pane { -fx-background-color: -np-side; }
-.np-section-header { -fx-padding: 8 8 4 12; }
+.np-section-header { -fx-padding: 6 8 4 12; -fx-background-color: -np-head; -fx-border-color: -np-line; -fx-border-width: 0 0 1 0; }
+.np-p-ws, .np-p-prj, .np-p-files, .np-p-tabs, .np-p-out { -fx-border-width: 2 0 0 0; }
+.np-p-ws { -fx-background-color: -np-ws-bg; -fx-border-color: -np-s-ws transparent transparent transparent; }
+.np-p-prj { -fx-background-color: -np-prj-bg; -fx-border-color: -np-s-prj transparent transparent transparent; }
+.np-p-files { -fx-background-color: -np-files-bg; -fx-border-color: -np-s-files transparent transparent transparent; }
+.np-p-tabs { -fx-background-color: -np-tabs-bg; -fx-border-color: -np-s-tabs transparent transparent transparent; }
+.np-p-out { -fx-background-color: -np-out-bg; -fx-border-color: -np-s-out transparent transparent transparent; }
+.np-p-ws .list-view, .np-p-prj .list-view, .np-p-files .tree-view, .np-p-tabs .list-view, .np-p-out .tree-view { -fx-background-color: transparent; }
 .np-section-title { -fx-text-fill: -np-muted; -fx-font-size: 11px; -fx-font-weight: bold; }
 .np-filter {
     -fx-background-color: -np-field; -fx-text-fill: -np-text; -fx-prompt-text-fill: -np-faint;

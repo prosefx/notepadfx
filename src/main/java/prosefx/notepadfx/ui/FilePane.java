@@ -37,6 +37,7 @@ final class FilePane {
         for (var b : List.of(repos, projects, editable, open, recent, folders)) b.selectedProperty().subscribe(x -> reload());
         buttons.setPadding(new javafx.geometry.Insets(2, 0, 2, 0));
         node = Section.pane(Section.header("Files"), buttons, filter, tree);
+        node.getStyleClass().add("np-p-files");
     }
 
     static ToggleButton toggle(String text, String tip) {
