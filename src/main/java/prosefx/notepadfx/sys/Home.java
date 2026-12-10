@@ -7,8 +7,14 @@ public final class Home {
         ? Path.of(System.getenv("NOTEPADFX_HOME"))
         : Path.of(System.getProperty("user.home"), "prosefx", "notepadfx");
 
+    private static volatile boolean made;
+
+    /** The folder, made on the first call only (it was a file system call per call, and it is asked for each time a file's project is looked up). */
     public static Path dir() {
-        try { Files.createDirectories(DIR); } catch (Exception e) { throw new RuntimeException(e); }
+        if (!made) {
+            try { Files.createDirectories(DIR); } catch (Exception e) { throw new RuntimeException(e); }
+            made = true;
+        }
         return DIR;
     }
 

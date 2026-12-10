@@ -39,8 +39,9 @@ final class FilteredFiles {
     /** The repositories or projects below: ancestors are shown only on the way to one; what is inside a match is its own folder, whole or filtered. */
     private boolean folders(TreeItem<Path> parent, Path dir, int depth) {
         var any = false;
-        for (var p : FileTreeItem.list(dir)) {
-            if (!Files.isDirectory(p) || count >= MAX) continue;
+        for (var e : FileTreeItem.entries(dir)) {
+            var p = e.path();
+            if (!e.dir() || count >= MAX) continue;
             if (f.folderMatches(p)) {
                 TreeItem<Path> item;
                 if (fileFilters()) { item = new TreeItem<>(p); item.setExpanded(true); if (!walk(item, p, 0)) continue; }
@@ -59,9 +60,10 @@ final class FilteredFiles {
 
     private boolean walk(TreeItem<Path> parent, Path dir, int depth) {
         var any = false;
-        for (var p : FileTreeItem.list(dir)) {
+        for (var e : FileTreeItem.entries(dir)) {
+            var p = e.path();
             if (count >= MAX) break;
-            if (Files.isDirectory(p)) {
+            if (e.dir()) {
                 if (depth >= DEPTH) continue;
                 var item = new TreeItem<>(p);
                 item.setExpanded(true);

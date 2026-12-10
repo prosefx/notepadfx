@@ -34,6 +34,7 @@ final class NavPanel {
         var proj = ProjSettings.read();
         var added = Workspaces.LIST.stream().map(x -> Path.of(x.path()).toAbsolutePath().normalize()).toList();
         catalog = WorkspaceCatalog.of(new WorkspaceCatalog.Inputs(added, proj.coding(), proj.office(), open, fxtermTemp(), Home.dir().resolve("journals").toAbsolutePath().normalize(), Path.of(System.getProperty("user.home")).toAbsolutePath().normalize()));
+        Slow.roots(catalog.stream().filter(WorkspaceCatalog.Ws::slow).map(WorkspaceCatalog.Ws::dir).toList());
     }
 
     WorkspaceCatalog.Ws current() {

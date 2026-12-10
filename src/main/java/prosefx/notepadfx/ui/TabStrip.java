@@ -180,6 +180,11 @@ final class TabStrip {
         items.add(i, d);
     }
 
+    /** Many files at once (the window restoring its tabs): the list and the panes are worked out once, not once per file. */
+    void insertAll(java.util.Collection<Doc> docs) {
+        items.addAll(docs.stream().filter(d -> !items.contains(d)).toList());
+    }
+
     void select(Doc d) {
         var key = ProjectInfo.of(d.path).key();
         if (folded.remove(key)) rebuild();

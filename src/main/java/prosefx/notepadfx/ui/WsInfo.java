@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /** The optional {@code wsinfo.json} in the root of a workspace folder: its name, icon and kind (coding, office or journal), and for a journal the style (logseq or obsidian). */
-record WsInfo(String uuid, String name, String shortName, String iconRel, String kind, String style) {
+record WsInfo(String uuid, String name, String shortName, String iconRel, String kind, String style, boolean slow) {
     static final String FILE = "wsinfo.json";
 
     static Optional<WsInfo> read(Path dir) {
@@ -13,7 +13,7 @@ record WsInfo(String uuid, String name, String shortName, String iconRel, String
             var f = dir.resolve(FILE);
             if (!Files.isRegularFile(f)) return Optional.empty();
             var t = Files.readString(f);
-            return Optional.of(new WsInfo(field(t, "uuid"), field(t, "name"), field(t, "shortName"), relpath(t), field(t, "kind"), field(t, "style")));
+            return Optional.of(new WsInfo(field(t, "uuid"), field(t, "name"), field(t, "shortName"), relpath(t), field(t, "kind"), field(t, "style"), Pattern.compile("\"slow\"\\s*:\\s*true").matcher(t).find()));
         } catch (Exception e) { return Optional.empty(); }
     }
 

@@ -58,8 +58,10 @@ public final class MainWindow {
         stage.setOnCloseRequest(e -> { if (!Prompts.confirmClose(this, tabs.docs())) e.consume(); else close(); });
         active.subscribe(this::activate);
         restoreGeometry();
+        var restored = new ArrayList<Doc>();
+        for (var f : state.files()) if (Slow.is(Path.of(f)) || Files.isRegularFile(Path.of(f))) restored.add(Docs.of(Path.of(f)));
+        tabs.insertAll(restored);
         nav.restore();
-        for (var f : state.files()) if (Files.isRegularFile(Path.of(f))) tabs.insert(Docs.of(Path.of(f)), -1);
         Timing.mark("window built");
     }
 

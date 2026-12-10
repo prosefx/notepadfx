@@ -1,6 +1,7 @@
 package prosefx.notepadfx.ui;
 
 import java.nio.file.*;
+import java.util.List;
 import javafx.scene.control.*;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.VBox;
@@ -43,13 +44,31 @@ final class ProjectPane {
             if (saved != null && !filter.getText().equals(saved.projectFilter())) filter.setText(saved.projectFilter());
             var match = matcher(filter.getText());
             Filter.of(filter);
-            var shown = WorkspaceCatalog.projects(ws, nav.openFiles(), NavPanel.fxtermTemp()).stream().filter(p -> match.test(p.label())).toList();
+            var all = ws.slow() ? slowProjects(ws) : WorkspaceCatalog.projects(ws, nav.openFiles(), NavPanel.fxtermTemp());
+            var shown = all.stream().filter(p -> match.test(p.label())).toList();
             shown.forEach(p -> info.put(p.dir(), p));
             list.getItems().setAll(shown.stream().map(WorkspaceCatalog.Proj::dir).toList());
             select(w.state.project());
         } finally {
             quiet = false;
         }
+    }
+
+    final java.util.Map<Path, Long> refreshed = new java.util.HashMap<>();
+
+    /** A slow workspace: its projects as last known, at once; the folder is read again in the background (not more than once a minute) and the list redrawn if it changed. */
+    List<WorkspaceCatalog.Proj> slowProjects(WorkspaceCatalog.Ws ws) {
+        var cached = WorkspaceCatalog.projectsCached(ws, nav.openFiles(), NavPanel.fxtermTemp());
+        var now = System.currentTimeMillis();
+        var last = refreshed.get(ws.dir());
+        if (last == null || now - last > 60_000) {
+            refreshed.put(ws.dir(), now);
+            Thread.ofVirtual().start(() -> {
+                var fresh = Dirs.list(ws.dir());
+                if (DirCache.put(ws.dir(), fresh) || cached == null) javafx.application.Platform.runLater(() -> { if (ws.dir().toString().equalsIgnoreCase(w.state.workspace())) reload(); });
+            });
+        }
+        return cached != null ? cached : List.of();
     }
 
     void select(String path) {

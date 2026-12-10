@@ -18,6 +18,10 @@ A fast markdown and text editor for the desktop, in JavaFX.
 
 Markdown files open in the prosefx editor (WYSIWYG, saved losslessly); other text files in a plain editor.
 
+## Slow folders (Google Drive, network shares)
+
+A workspace on a shared drive or a network share is marked slow, by its path (`Shared drives`, `My Drive`, `\\server\share`) or by `"slow": true` in its `wsinfo.json`. Its projects and its folder tree are drawn at once from what notepadfx saw last time (kept in `cache/dirs.tsv` in its own folder) and read again in the background; a changed folder is redrawn when the reading arrives. Folder listings are read with the kind of each entry taken from the listing itself, one call per folder instead of one per entry.
+
 ## Keys
 
 F1 settings, F2 save, F3 dictate (start, pause, resume), F4 close tab, F5 refresh, F6 next pane, F7 files panes, Shift+F7 spelling and grammar (on, then next issue), F8 outline, F9 read aloud from the caret or the selection, Shift+F9 move tab to a new window, F10 new window, F11 theme, F12 open, Shift+F12 recent files. Shift+F5 and Shift+F6 jump to the previous and next `>>` comment. Shift+F1 opens today's journal, Shift+F2 and Shift+F3 step to the day before and after. Shift+F4 locks or unlocks the open file (see below). Ctrl+R (or Shift+F8) reviews the changes suggested after a dictation. Esc stops reading or dictation. Ctrl+Tab and Ctrl+PageUp/PageDown move between tabs.

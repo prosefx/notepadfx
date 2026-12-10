@@ -11,9 +11,11 @@ final class FileTreeItem extends TreeItem<Path> {
     boolean loaded;
     final boolean leaf;
 
-    FileTreeItem(Path p) {
+    FileTreeItem(Path p) { this(p, Files.isDirectory(p)); }
+
+    FileTreeItem(Path p, boolean dir) {
         super(p);
-        leaf = !Files.isDirectory(p);
+        leaf = !dir;
     }
 
     @Override public boolean isLeaf() { return leaf; }
@@ -22,18 +24,41 @@ final class FileTreeItem extends TreeItem<Path> {
     public ObservableList<TreeItem<Path>> getChildren() {
         if (!loaded) {
             loaded = true;
-            super.getChildren().setAll(list(getValue()).stream().map(FileTreeItem::new).toList());
+            if (Slow.is(getValue())) loadSlow();
+            else super.getChildren().setAll(entries(getValue()).stream().map(e -> new FileTreeItem(e.path(), e.dir())).toList());
         }
         return super.getChildren();
     }
 
-    static List<Path> list(Path dir) {
-        try (var s = Files.list(dir)) {
-            return s.filter(p -> !SKIP.contains(p.getFileName().toString()))
-                .sorted(Comparator.comparing((Path p) -> !Files.isDirectory(p)).thenComparing(p -> p.getFileName().toString().toLowerCase()))
-                .toList();
-        } catch (Exception e) {
-            return List.of();
-        }
+    /** A slow folder: what was known last time at once (or a "reading" line), then the real listing replaces it when it arrives. */
+    private void loadSlow() {
+        var dir = getValue();
+        var known = DirCache.get(dir);
+        if (known != null) super.getChildren().setAll(items(known));
+        else super.getChildren().setAll(new TreeItem<>(dir.resolve("reading...")));
+        Thread.ofVirtual().start(() -> {
+            var fresh = Dirs.sorted(Dirs.list(dir).stream().filter(e -> !SKIP.contains(e.name())).toList());
+            var changed = DirCache.put(dir, fresh);
+            if (changed || known == null) javafx.application.Platform.runLater(() -> merge(fresh));
+        });
     }
+
+    private static List<TreeItem<Path>> items(List<Dirs.Entry> entries) {
+        return Dirs.sorted(entries.stream().filter(e -> !SKIP.contains(e.name())).toList()).stream().<TreeItem<Path>>map(e -> new FileTreeItem(e.path(), e.dir())).toList();
+    }
+
+    /** The fresh listing, keeping the children that are still there (and so what the person had opened below them). */
+    private void merge(List<Dirs.Entry> fresh) {
+        var keep = new HashMap<Path, TreeItem<Path>>();
+        for (var c : super.getChildren()) keep.put(c.getValue(), c);
+        var out = new ArrayList<TreeItem<Path>>();
+        for (var e : fresh) out.add(keep.getOrDefault(e.path(), new FileTreeItem(e.path(), e.dir())));
+        super.getChildren().setAll(out);
+    }
+
+    static List<Dirs.Entry> entries(Path dir) {
+        return Dirs.sorted(Dirs.list(dir).stream().filter(e -> !SKIP.contains(e.name())).toList());
+    }
+
+    static List<Path> list(Path dir) { return entries(dir).stream().map(Dirs.Entry::path).toList(); }
 }

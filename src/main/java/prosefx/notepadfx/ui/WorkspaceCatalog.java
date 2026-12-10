@@ -14,7 +14,7 @@ final class WorkspaceCatalog {
         Kind(String band) { this.band = band; }
     }
 
-    record Ws(Path dir, String name, Kind kind, String uuid, String style, int open, boolean notes, Path iconFile) {}
+    record Ws(Path dir, String name, Kind kind, String uuid, String style, int open, boolean notes, Path iconFile, boolean slow) {}
 
     /** A project of a workspace, as the list shows it. */
     record Proj(Path dir, String label, int open) {}
@@ -30,7 +30,7 @@ final class WorkspaceCatalog {
         if (in.home() != null) known.putIfAbsent(in.home(), Kind.CODING);
         known.put(in.notes(), Kind.JOURNAL);
         var shown = new LinkedHashMap<Path, Kind>();
-        known.forEach((p, k) -> { if (Files.isDirectory(p) || p.equals(in.notes())) shown.put(p, k); });
+        known.forEach((p, k) -> { if (p.equals(in.notes()) || Slow.looksSlow(p.toString()) || Files.isDirectory(p)) shown.put(p, k); });
         var counts = new HashMap<Path, Integer>();
         var graphs = new HashMap<Path, Boolean>();
         for (var f : in.open()) {
@@ -55,7 +55,8 @@ final class WorkspaceCatalog {
         }
         var style = info != null ? info.style() : Files.isRegularFile(dir.resolve("logseq").resolve("config.edn")) ? "logseq" : null;
         var icon = info == null || info.iconRel() == null ? null : dir.resolve(info.iconRel()).normalize();
-        return new Ws(dir, name, k, info == null ? null : info.uuid(), style, open, notes, icon != null && Files.isRegularFile(icon) ? icon : null);
+        return new Ws(dir, name, k, info == null ? null : info.uuid(), style, open, notes, icon != null && Files.isRegularFile(icon) ? icon : null,
+            info != null && info.slow() || Slow.looksSlow(dir.toString()));
     }
 
     /** The workspaces that live inside others win: Notepadfx Temp, the Claude temp folder and a Logseq graph, wherever they sit (under the home folder or under code). */
@@ -102,18 +103,22 @@ final class WorkspaceCatalog {
     }
 
     /** The projects of a workspace: its first-level folders, alphabetical, with what is open in each; the journal workspaces name theirs (Daily, Scratch, Pages, session ...). */
-    static List<Proj> projects(Ws ws, List<Path> open, Path fxterm) {
-        var out = new ArrayList<Proj>();
-        try (var s = Files.list(ws.dir())) {
-            for (var d : s.filter(Files::isDirectory).filter(p -> !p.getFileName().toString().equals("logseq") && !p.getFileName().toString().startsWith(".") && !hidden(p) && !FileTreeItem.SKIP.contains(p.getFileName().toString())).toList())
-                out.add(new Proj(d, label(ws, d, fxterm), count(d, open)));
-        } catch (Exception e) { /* none */ }
-        out.sort(Comparator.comparing((Proj p) -> p.label().toLowerCase()));
-        return out;
+    static List<Proj> projects(Ws ws, List<Path> open, Path fxterm) { return fromEntries(ws, Dirs.list(ws.dir()), open, fxterm); }
+
+    /** The same from what was known last time (null when nothing is): for a slow folder, drawn before it is read. */
+    static List<Proj> projectsCached(Ws ws, List<Path> open, Path fxterm) {
+        var known = DirCache.get(ws.dir());
+        return known == null ? null : fromEntries(ws, known, open, fxterm);
     }
 
-    private static boolean hidden(Path p) {
-        try { return Files.isHidden(p); } catch (Exception e) { return false; }
+    static List<Proj> fromEntries(Ws ws, List<Dirs.Entry> entries, List<Path> open, Path fxterm) {
+        var out = new ArrayList<Proj>();
+        for (var e : entries) {
+            if (!e.dir() || e.hidden() || e.name().equals("logseq") || FileTreeItem.SKIP.contains(e.name())) continue;
+            out.add(new Proj(e.path(), label(ws, e.path(), fxterm), count(e.path(), open)));
+        }
+        out.sort(Comparator.comparing((Proj p) -> p.label().toLowerCase()));
+        return out;
     }
 
     static String label(Ws ws, Path dir, Path fxterm) {
