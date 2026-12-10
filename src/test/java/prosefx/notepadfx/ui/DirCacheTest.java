@@ -10,8 +10,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class DirCacheTest {
     @Test void aListingSurvivesARestartAndAChangeIsNoticed(@TempDir Path t) throws Exception {
         DirCache.use(t.resolve("cache/dirs.tsv"));
-        var dir = t.resolve("drive/Legal");
-        var a = List.of(new Dirs.Entry(dir.resolve("bbc"), true, false), new Dirs.Entry(dir.resolve("notes.md"), false, false), new Dirs.Entry(dir.resolve("old"), true, true));
+        var dir = t.resolve("drive/docs");
+        var a = List.of(new Dirs.Entry(dir.resolve("acme"), true, false), new Dirs.Entry(dir.resolve("notes.md"), false, false), new Dirs.Entry(dir.resolve("old"), true, true));
         assertTrue(DirCache.put(dir, a));
         assertFalse(DirCache.put(dir, a), "the same listing is no change");
         DirCache.save();
@@ -20,7 +20,7 @@ class DirCacheTest {
         assertNotNull(back);
         assertEquals(3, back.size());
         assertTrue(back.stream().anyMatch(e -> e.name().equals("old") && e.dir() && e.hidden()));
-        assertTrue(DirCache.put(dir, List.of(new Dirs.Entry(dir.resolve("bbc"), true, false))));
+        assertTrue(DirCache.put(dir, List.of(new Dirs.Entry(dir.resolve("acme"), true, false))));
     }
 
     @Test void driveAndNetworkPathsAreSlowAndWsinfoCanMarkOthers() {
