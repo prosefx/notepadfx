@@ -18,7 +18,7 @@ final class SettingsDialog {
         var paras = check("Outline shows paragraphs", s.outlineParagraphs());
         var nav = check("Files panes visible in this window (F7)", w.state.navVisible());
         var toc = check("Outline visible in this window (F8)", w.state.tocVisible());
-        var below = check("Outline under the open files, not in a column of its own (more width for the text)", s.outlineBelow());
+        var below = check("Outline under the open files in one column (more width for the text); off: a column of its own on the right", s.outlineBelow());
         // asking the registry runs reg.exe twice: done off the UI thread, the two boxes wait for the answer (null: not known yet)
         var menu = check("\"Open with notepadfx\" in Explorer's right-click menu (checking...)", false);
         var assoc = check("Open .md, .markdown and .txt files with notepadfx (Windows asks you to confirm once) (checking...)", false);

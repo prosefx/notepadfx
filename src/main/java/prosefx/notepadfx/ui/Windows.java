@@ -16,6 +16,7 @@ public final class Windows {
 
     public static void start(Session s, List<String> args) {
         session = s;
+        if (s.layoutVersion() == null) s.layoutVersion(1).outlineBelow(true);
         DiskChanges.install();
         Workspaces.load(s);
         if (s.windows().isEmpty()) newWindow();

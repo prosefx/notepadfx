@@ -15,7 +15,9 @@ public final class Session extends Session_A implements Json_I<Session> {
     Map<String, Double> zooms = new LinkedHashMap<>();
     Map<String, FoldState> folds = new LinkedHashMap<>();
     /** The outline under the open files, in one column with them, instead of its own column on the right: more width for the text. */
-    Boolean outlineBelow = false;
+    Boolean outlineBelow = true;
+    /** 1 once the layout has been chosen the way it is now: the outline under the open files (an older session file is moved over once). */
+    Integer layoutVersion;
     Boolean outlineBullets = true;
     Boolean outlineParagraphs = true;
     List<String> outlineShow = new ArrayList<>(List.of("h1", "h2", "h3", "h4", "h5", "h6", "para", "b1", "b2", "b3"));
