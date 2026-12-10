@@ -1,0 +1,43 @@
+# Experimental GraalVM native image of notepadfx (JavaFX linked in statically with StaticFX).
+# Windows only: the app uses Win32 through the foreign-function API. Mirrors pkg/native-build.cmd:
+# Oracle GraalVM 25 plus the MSVC build tools (preinstalled on windows-latest; setup-graalvm puts them on the PATH).
+name: native
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['pom.xml', 'src/**', 'pkg/**', '.github/workflows/native.yml']
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: 'graalvm'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          cache: 'maven'
+
+      - name: Build the native image
+        shell: cmd
+        run: mvn -B -Pnative -DskipTests package
+
+      - name: Smoke test (the image starts and answers)
+        shell: cmd
+        run: target\notepadfx.exe --version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notepadfx-windows-native
+          path: target/notepadfx.exe
+          retention-days: 14
+          if-no-files-found: error
