@@ -112,6 +112,91 @@ class DiskSyncTest {
         });
     }
 
+    static Doc edited(Path p, String text) {
+        var d = Docs.of(p);
+        d.editor();
+        ((javafx.scene.control.TextArea) d.editor().node()).setText(text);
+        return d;
+    }
+
+    /** The watcher told of the newer text first (and remembered the file's new stamp): saving must still not write over it unasked. */
+    @Test void aNewerFileIsNotWritableWhetherOrNotTheWatcherSawItFirst(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        for (var watcherFirst : new boolean[]{true, false}) {
+            var p = dir.resolve("newer" + watcherFirst + ".txt");
+            Files.writeString(p, "base\n");
+            fx(() -> {
+                var d = edited(p, "mine\n");
+                touch(p, "theirs\n");
+                if (watcherFirst) assertEquals(Doc.Disk.CONFLICT, d.syncFromDisk());
+                assertFalse(d.writableNow(), "watcher first: " + watcherFirst);
+                assertEquals("theirs\n", d.diskText());
+                assertFalse(d.writableNow(), "asked again after Cancel");
+                assertEquals("theirs\n", Files.readString(p));
+                d.keepMine();
+                assertTrue(d.writableNow());
+                d.save();
+                assertEquals("mine\n", Files.readString(p));
+                assertFalse(d.conflict());
+                return null;
+            });
+        }
+    }
+
+    @Test void aFileThatOnlyGotANewDateOrAlreadyHoldsMyTextIsWrittenWithoutAQuestion(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var p = dir.resolve("date.txt");
+        Files.writeString(p, "base\n");
+        fx(() -> {
+            var d = edited(p, "mine\n");
+            touch(p, "base\n");
+            assertTrue(d.writableNow());
+            touch(p, "mine\n");
+            assertTrue(d.writableNow());
+            assertFalse(d.conflict());
+            return null;
+        });
+    }
+
+    @Test void aFileReportedGoneForAMomentIsNotMissingOnceItIsBack(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var p = dir.resolve("blink.txt");
+        Files.writeString(p, "base\n");
+        fx(() -> {
+            var d = edited(p, "mine\n");
+            var away = Files.move(p, dir.resolve("away"));
+            assertEquals(Doc.Disk.DELETED, d.syncFromDisk());
+            Files.move(away, p);
+            assertEquals(Doc.Disk.SAME, d.syncFromDisk());
+            assertFalse(d.missing());
+            return null;
+        });
+    }
+
+    @Test void aFileReallyGoneIsWrittenAgainWithItsFolder(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var p = dir.resolve("sub").resolve("gone.txt");
+        Files.createDirectories(p.getParent());
+        Files.writeString(p, "base\n");
+        fx(() -> {
+            var d = edited(p, "mine\n");
+            Files.delete(p);
+            Files.delete(p.getParent());
+            assertTrue(d.writableNow());
+            d.save();
+            assertEquals("mine\n", Files.readString(p));
+            return null;
+        });
+    }
+
+    @Test void aChangedFileThatCannotBeReadIsNeverWrittenOver(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        var p = dir.resolve("held.txt");
+        Files.writeString(p, "base\n");
+        fx(() -> {
+            var d = edited(p, "mine\n");
+            Files.delete(p);
+            Files.createDirectory(p); // there, with another stamp, and no text to be read from it
+            assertThrows(java.io.IOException.class, d::writableNow);
+            return null;
+        });
+    }
+
     @Test void theOtherEditorCommandTakesArgumentsQuotesAndAPlaceholder() {
         var f = Path.of("C:/x/a b.md");
         assertEquals(java.util.List.of("code.exe", f.toString()), ExternalEditor.words("code.exe", f));

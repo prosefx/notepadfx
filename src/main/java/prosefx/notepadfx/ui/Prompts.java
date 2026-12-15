@@ -67,12 +67,33 @@ final class Prompts {
     static void save(MainWindow w, Doc d) {
         if (d == null) return;
         if (ScratchFiles.is(d.path)) { ScratchFiles.finalise(w, d); return; }
-        if (d.missing() && !yes(w, "Write the file again?", d.path + " was deleted or moved on disk after it was opened here. Saving writes it again at this place.")) return;
-        if (d.conflict()) {
-            if (!yes(w, "Overwrite the newer file?", d.name() + " was changed on disk after you started editing it. Saving replaces that text with yours.")) return;
-            d.keepMine();
-        }
-        try { d.save(); } catch (Exception e) { error(w, "Could not save " + d.name(), e); }
+        try {
+            if (!d.writableNow()) switch (disagreement(w, d)) {
+                case MINE -> d.keepMine();
+                case DISK -> { d.takeDisk(); return; }
+                case CANCEL -> { return; }
+            }
+            d.save();
+        } catch (Exception e) { error(w, "Could not save " + d.name(), e); }
+    }
+
+    enum Pick { MINE, DISK, CANCEL }
+
+    static Pick disagreement(MainWindow w, Doc d) {
+        var mine = new ButtonType("Keep mine", ButtonBar.ButtonData.YES);
+        var disk = new ButtonType("Take disk", ButtonBar.ButtonData.NO);
+        var a = alert(w, Alert.AlertType.CONFIRMATION, d.name() + " was changed on disk after it was opened here, and the text differs from the text in the editor.\n- is the line on disk, + is the line here.", mine, disk, ButtonType.CANCEL);
+        a.setTitle("Disk and editor disagree");
+        var area = new TextArea(LineDiff.of(d.diskText(), d.text()));
+        area.setEditable(false);
+        area.setStyle("-fx-font-family: monospace;");
+        area.setPrefSize(900, 420);
+        a.getDialogPane().setContent(new javafx.scene.layout.VBox(8, new Label(a.getContentText()), area));
+        a.setResizable(true);
+        ((Button) a.getDialogPane().lookupButton(mine)).setDefaultButton(false); // a stray Enter must not overwrite the newer file
+        ((Button) a.getDialogPane().lookupButton(ButtonType.CANCEL)).setDefaultButton(true);
+        var r = a.showAndWait().orElse(ButtonType.CANCEL);
+        return r == mine ? Pick.MINE : r == disk ? Pick.DISK : Pick.CANCEL;
     }
 
     static boolean confirmClose(MainWindow w, List<Doc> docs) {

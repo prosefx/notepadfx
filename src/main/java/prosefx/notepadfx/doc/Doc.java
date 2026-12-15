@@ -111,6 +111,7 @@ public final class Doc {
         if (unreadable != null) throw new java.io.IOException("not saved: " + name() + " could not be read (" + unreadable + "), so saving would replace the file with this text");
         var t = text();
         var bytes = file().encode(t);
+        if (missing && path.getParent() != null) Files.createDirectories(path.getParent());
         if (channel != null) writeInPlace(channel, bytes);
         else try (var c = java.nio.channels.FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.WRITE)) { writeInPlace(c, bytes); }
         missing = false;
@@ -178,7 +179,7 @@ public final class Doc {
     /** What was found when the file on disk was compared with what this document last read or wrote. */
     public enum Disk { SAME, RELOADED, CONFLICT, DELETED }
 
-    /** True once the file was found gone from disk while open: the text here is kept, and saving asks before it recreates the file. */
+    /** True once the file was found gone from disk while open: the text here is kept, and saving writes the file again. */
     boolean missing;
 
     public boolean missing() { return missing; }
@@ -197,6 +198,7 @@ public final class Doc {
      */
     public Disk syncFromDisk() {
         var s = stampOf(path);
+        if (s != -1 && s == stamp) missing = false; // back as it was (a synced drive answers "gone" for a moment): the old flag must not outlive that
         if (loaded == null || unreadable != null || s == stamp) return Disk.SAME;
         if (s == -1) {
             if (missing || Files.exists(path)) return Disk.SAME; // already told, or there but not readable just now
@@ -217,6 +219,38 @@ public final class Doc {
         replaceKeepingPlace();
         return Disk.RELOADED;
     }
+
+    /**
+     * A fresh look at the disk just before a save, because the watcher's flags can be stale (a synced drive reports a file
+     * gone for a moment). True when the editor text may simply be written: the file holds what was last read here, or the
+     * editor's own text, or is really gone. False for a real disagreement: the disk text is another one, whether the watcher
+     * had already told of it or not, and it waits in diskText(). Thrown when the file changed but cannot be read now.
+     */
+    public boolean writableNow() throws java.io.IOException {
+        if (loaded == null) return true;
+        for (var tries = 0; tries < 3; tries++) {
+            if (tries > 0) pause();
+            var s = stampOf(path);
+            if (s == -1 && Files.exists(path)) continue; // there but not readable just now
+            missing = s == -1;
+            if (missing) { pending = null; return true; }
+            if (s == stamp && pending == null) return true;
+            try {
+                var disk = s == stamp ? pending : FileText.read(path);
+                var same = disk.text().equals(loaded.text()) || disk.text().equals(text());
+                stamp = s;
+                pending = same ? null : disk;
+                if (same) loaded = disk;
+                return same;
+            } catch (java.io.IOException e) { /* held by another program for a moment: look again */ }
+        }
+        throw new java.io.IOException(name() + " changed on disk and cannot be read just now, so nothing was written. Save again in a moment.");
+    }
+
+    private static void pause() { try { Thread.sleep(150); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } }
+
+    /** The text on disk that disagrees with the editor (after writableNow() returned false), or null. */
+    public String diskText() { return pending == null ? null : pending.text(); }
 
     /** True while the file on disk holds text this document has not taken (see CONFLICT). */
     public boolean conflict() { return pending != null; }
