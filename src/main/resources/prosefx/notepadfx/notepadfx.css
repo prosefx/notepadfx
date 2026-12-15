@@ -63,7 +63,9 @@
 .np-nav > .split-pane-divider { -fx-background-color: -np-side, -np-line; -fx-background-insets: 0, 3 0 2 0; -fx-padding: 3 3 3 3; }
 .split-pane > .split-pane-divider:hover { -fx-background-color: -np-side, -np-accent; }
 
-.np-ribbon { -fx-background-color: -np-ribbon; -fx-padding: 8 4 8 4; -fx-border-color: -np-line; -fx-border-width: 0 1 0 0; }
+/* -np-window is the colour of the window (MainWindow.showColour), so windows tell apart inside as on the taskbar */
+.np-window { -np-window: -np-line; -fx-border-color: -np-window; -fx-border-width: 3 0 0 0; }
+.np-ribbon { -fx-background-color: -np-ribbon; -fx-padding: 8 4 8 4; -fx-border-color: -np-window; -fx-border-width: 0 3 0 0; }
 .np-ribbon-button, .np-tool {
     -fx-background-color: transparent; -fx-text-fill: -np-muted; -fx-font-size: 16px;
     -fx-padding: 4 8 4 8; -fx-background-radius: 6; -fx-cursor: hand;
@@ -101,6 +103,8 @@
 
 .np-tabs .list-cell { -fx-padding: 6 6 6 10; -fx-background-radius: 6; }
 .np-tabs .list-cell:selected { -fx-background-color: -np-select; -fx-border-color: -np-accent; -fx-border-width: 0 0 0 2; }
+.np-tabs .list-cell:active { -fx-background-color: -np-select; }
+.np-tabs .list-cell:active .np-tab-name { -fx-font-weight: bold; }
 .np-tab-name { -fx-text-fill: -np-text; }
 .np-chip {
     -fx-background-color: -np-chip; -fx-text-fill: -np-chip-text; -fx-background-radius: 4;

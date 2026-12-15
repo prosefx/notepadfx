@@ -18,7 +18,9 @@ final class Ribbon {
             button("«", "Previous comment, a >> paragraph (Shift+F5)", () -> w.onEditor(e -> e.comment(-1))),
             button("»", "Next comment, a >> paragraph (Shift+F6)", () -> w.onEditor(e -> e.comment(1))),
             button("⌂", "Add workspace folder", w.nav.workspaces::add),
+            button("＋", "New file (Ctrl+N)", w::newFile),
             button("⧉", "New window (F10)", Windows::newWindow),
+            button("◉", "Name and colour of this window (Ctrl+Shift+L)", () -> WindowLabel.show(w)),
             spacer,
             button("⚙","Settings (F1)", () -> SettingsDialog.show(w)),
             button("◐", "Light or dark (F11)", Windows::toggleTheme));

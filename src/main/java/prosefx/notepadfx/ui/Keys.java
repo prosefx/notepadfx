@@ -11,6 +11,8 @@ final class Keys {
             var a = e.isShortcutDown() || e.isAltDown() ? null : Action.of(e.getCode(), e.isShiftDown());
             if (a == null) a = combo(e);
             if (a != null) { a.run(w); e.consume(); return; }
+            if (e.isShortcutDown() && !e.isAltDown() && e.getCode() == L && e.isShiftDown()) { WindowLabel.show(w); e.consume(); return; }
+            if (e.isShortcutDown() && !e.isAltDown() && e.getCode() == N && !e.isShiftDown()) { w.newFile(); e.consume(); return; }
             if (e.isShortcutDown() && !e.isShiftDown() && !e.isAltDown() && e.getCode() == E) { w.toggleSource(); e.consume(); return; }
             if (e.isControlDown() && (e.getCode() == TAB || e.getCode() == PAGE_DOWN || e.getCode() == PAGE_UP)) {
                 w.tabs.step(e.isShiftDown() || e.getCode() == PAGE_UP ? -1 : 1);
@@ -29,7 +31,7 @@ final class Keys {
             case S -> Action.SAVE;
             case W -> Action.CLOSE;
             case O -> Action.OPEN;
-            case N -> Action.WINDOW;
+            case N -> e.isShiftDown() ? Action.WINDOW : null; // Ctrl+N is a new file, handled above
             case R -> e.isShiftDown() ? null : Action.REVIEW; // review the suggested changes after a dictation (Ctrl+R; Shift+F8 also works)
             default -> null;
         };

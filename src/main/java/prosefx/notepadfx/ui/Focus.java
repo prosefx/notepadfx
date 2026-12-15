@@ -15,6 +15,7 @@ final class Focus {
         stops.add(w.tabs::focus); owners.add(w.tabs.node);
         stops.add(() -> { if (w.active.get() != null) w.active.get().editor().focus(); }); owners.add(w.area.node);
         if (w.state.tocVisible()) { stops.add(w.toc::focus); owners.add(w.toc.node); }
+        for (var i = owners.size() - 1; i >= 0; i--) if (Section.folded(owners.get(i))) { owners.remove(i); stops.remove(i); }
         var focused = w.stage.getScene().getFocusOwner();
         var at = -1;
         for (var i = 0; i < owners.size(); i++) if (inside(focused, owners.get(i))) at = i;

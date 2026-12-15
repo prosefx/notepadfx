@@ -34,7 +34,7 @@ public final class MainWindow {
         nav = new NavPanel(this);
         toc = new TocPane(this);
         area = new EditorArea(this);
-        root.getStyleClass().add("np-root");
+        root.getStyleClass().addAll("np-root", "np-window");
         root.setLeft(Ribbon.build(this));
         root.setCenter(split);
         status = new StatusBar(this);
@@ -51,9 +51,9 @@ public final class MainWindow {
         Drop.install(root);
         scene.addEventFilter(InputEvent.ANY, e -> IdleTrim.touch());
         stage.setScene(scene);
-        Icons.apply(stage);
+        showColour();
         applyTheme();
-        stage.setTitle("notepadfx");
+        stage.setTitle(labelled("notepadfx"));
         stage.focusedProperty().subscribe(f -> { if (f) { Windows.focused = this; DiskWatch.checkAll(); } });
         stage.setOnCloseRequest(e -> { if (!Prompts.confirmClose(this, tabs.docs())) e.consume(); else close(); });
         active.subscribe(this::activate);
@@ -63,6 +63,22 @@ public final class MainWindow {
         tabs.insertAll(restored);
         nav.restore();
         Timing.mark("window built");
+    }
+
+    /** The window's own name goes first: the taskbar shows only the first letters of a title. */
+    String labelled(String title) { var n = state.name(); return n == null || n.isBlank() ? title : n + " | " + title; }
+
+    void label(String name, String colour) {
+        state.name(name.isBlank() ? null : name).colour(colour);
+        showColour();
+        area.title();
+        Windows.persist();
+    }
+
+    /** The window's colour: its taskbar icon, a line along the top and one beside the ribbon. */
+    void showColour() {
+        Icons.apply(stage, state.colour());
+        root.setStyle(state.colour() == null || state.colour().isBlank() ? null : "-np-window: " + state.colour() + ";");
     }
 
     void show() {
@@ -95,7 +111,7 @@ public final class MainWindow {
         tabsColumn.getItems().clear();
         if (below) {
             tabsColumn.getItems().add(tabs.node);
-            if (state.tocVisible()) { tabsColumn.getItems().add(toc.node); tabsColumn.setDividerPositions(0.55); }
+            if (state.tocVisible()) { tabsColumn.getItems().add(toc.node); Section.positions(tabsColumn, 0.55); }
             items.add(tabsColumn);
         } else items.add(tabs.node);
         items.add(area.node);
@@ -131,7 +147,7 @@ public final class MainWindow {
             if (!stage.isMaximized()) state.x(stage.getX()).y(stage.getY()).width(stage.getWidth()).height(stage.getHeight());
             state.maximized(stage.isMaximized());
             if (state.navVisible() && nav.node.getWidth() > 0) state.navWidth(nav.node.getWidth());
-            if (state.navVisible() && nav.node.getHeight() > 0) state.navSplit(new ArrayList<>(java.util.Arrays.stream(nav.node.getDividerPositions()).boxed().toList()));
+            if (state.navVisible() && nav.node.getHeight() > 0) state.navSplit(new ArrayList<>(java.util.Arrays.stream(Section.normalPositions(nav.node)).boxed().toList()));
             if (tabs.node.getWidth() > 0) state.tabsWidth(tabs.node.getWidth());
             if (state.tocVisible() && !outlineBelow() && toc.node.getWidth() > 0) state.tocWidth(toc.node.getWidth());
         }

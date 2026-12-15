@@ -23,7 +23,7 @@ final class TocPane {
     final VBox node;
     final PauseTransition debounce = new PauseTransition(Duration.millis(300));
     final ChangeListener<Number> onText = (o, a, b) -> debounce.playFromStart();
-    final ChangeListener<Number> onCaret = (o, a, b) -> follow(b.intValue());
+    final ChangeListener<Number> onCaret = (o, a, b) -> { if (b != null) follow(b.intValue()); };
     final Set<OutlineNode> context = new HashSet<>();
     Doc doc;
 
@@ -44,6 +44,7 @@ final class TocPane {
             Section.tool("⊟", "Collapse all", () -> expand(tree.getRoot(), false)),
             Section.tool("⊞", "Expand all", () -> expand(tree.getRoot(), true))), kinds, regex, tree);
         node.getStyleClass().add("np-p-out");
+        Section.collapsible(node, "outline", w);
         node.setMinWidth(140);
         w.active.flatMap(Doc::editorProperty).flatMap(prosefx.notepadfx.editor.Editor::caret).addListener(onCaret);
         w.active.subscribe(this::attach);

@@ -13,7 +13,7 @@ final class Titles {
     static String of(MainWindow w, Doc d) {
         var project = project(w, d.path);
         var name = HANDLERS.stream().map(h -> h.apply(d.path, project)).filter(t -> t != null).findFirst().orElse(d.name());
-        return "notepadfx - " + (project.isEmpty() ? "" : project + " - ") + name + (d.dirty.get() ? " ●" : "") + " (" + d.path + ")";
+        return (project.isEmpty() ? "" : project + " - ") + name + (d.dirty.get() ? " ●" : "") + " (" + d.path + ") - notepadfx";
     }
 
     static String project(MainWindow w, Path file) {

@@ -70,6 +70,11 @@ final class SettingsDialog {
         check.setOnAction(e -> Updates.checkNow());
         grid.addRow(8, new Label("Version " + Updates.version()), check);
 
+        var label = new Button("Name and colour of this window...");
+        label.setMnemonicParsing(false);
+        label.setOnAction(e -> WindowLabel.show(w));
+        grid.add(label, 0, 15, 2, 1);
+
         var d = new Dialog<ButtonType>();
         d.initOwner(w.stage);
         d.setTitle("notepadfx settings");

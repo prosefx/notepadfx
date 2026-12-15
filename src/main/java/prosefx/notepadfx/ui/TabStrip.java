@@ -56,6 +56,7 @@ final class TabStrip {
         plus.setOnAction(e -> NewFiles.plusMenu(w).show(plus, javafx.geometry.Side.BOTTOM, 0, 0));
         node = new VBox(Section.header("Open files", plus), filter, list);
         node.getStyleClass().addAll("np-pane", "np-p-tabs");
+        Section.collapsible(node, "open", w);
         node.setMinWidth(170);
     }
 

@@ -11,6 +11,7 @@ final class ProjectPane {
     final NavPanel nav;
     final ListView<Path> list = new ListView<>();
     final TextField filter = Section.filter("Filter projects (regex)");
+    final ToggleButton openOnly, repos, projects;
     final VBox node;
     boolean quiet;
     final java.util.Map<Path, WorkspaceCatalog.Proj> info = new java.util.HashMap<>();
@@ -24,7 +25,13 @@ final class ProjectPane {
         list.setContextMenu(FileMenu.forList(w, list, this::reload));
         filter.textProperty().subscribe(t -> filterChanged());
         filter.setOnKeyPressed(e -> { if (e.getCode() == KeyCode.DOWN) { list.requestFocus(); list.getSelectionModel().selectFirst(); } });
-        node = Section.pane(Section.header("Organization/Projects"), filter, list);
+        openOnly = Section.kept(w, "prj-open", "Open", "Only folders that have files open in this window", this::reload);
+        repos = Section.kept(w, "prj-git", "Git", "Only git repositories", this::reload);
+        projects = Section.kept(w, "prj-proj", "Proj", "Only proj projects: a folder with a proj.json or a prp folder", this::reload);
+        var buttons = new javafx.scene.layout.FlowPane(3, 3, openOnly, repos, projects);
+        buttons.setPadding(new javafx.geometry.Insets(2, 0, 2, 0));
+        node = Section.pane(Section.header("Organization/Projects"), buttons, filter, list);
+        Section.collapsible(node, "projects", w);
         node.getStyleClass().add("np-p-prj");
     }
 
@@ -44,14 +51,40 @@ final class ProjectPane {
             if (saved != null && !filter.getText().equals(saved.projectFilter())) filter.setText(saved.projectFilter());
             var match = matcher(filter.getText());
             Filter.of(filter);
+            if (repos.isSelected() || projects.isSelected()) mark(ws);
             var all = ws.slow() ? slowProjects(ws) : WorkspaceCatalog.projects(ws, nav.openFiles(), NavPanel.fxtermTemp());
-            var shown = all.stream().filter(p -> match.test(p.label())).toList();
+            var shown = all.stream().filter(p -> match.test(p.label()) && (!openOnly.isSelected() || p.open() > 0) && marked(p.dir())).toList();
             shown.forEach(p -> info.put(p.dir(), p));
             list.getItems().setAll(shown.stream().map(WorkspaceCatalog.Proj::dir).toList());
             select(w.state.project());
         } finally {
             quiet = false;
         }
+    }
+
+    record Marks(boolean repo, boolean project) {}
+
+    /** What each folder is, looked up off the UI thread (on a shared drive every folder costs a round trip) and kept until F5. */
+    final java.util.Map<Path, Marks> marks = new java.util.concurrent.ConcurrentHashMap<>();
+    final java.util.Set<Path> marking = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    boolean marked(Path dir) {
+        if (!repos.isSelected() && !projects.isSelected()) return true;
+        var m = marks.get(dir);
+        return m != null && (!repos.isSelected() || m.repo()) && (!projects.isSelected() || m.project());
+    }
+
+    void mark(WorkspaceCatalog.Ws ws) {
+        var open = List.copyOf(nav.openFiles());
+        if (!marking.add(ws.dir())) return;
+        Thread.ofVirtual().start(() -> {
+            try {
+                var missing = WorkspaceCatalog.projects(ws, open, NavPanel.fxtermTemp()).stream().map(WorkspaceCatalog.Proj::dir).filter(p -> !marks.containsKey(p)).toList();
+                if (missing.isEmpty()) return;
+                missing.parallelStream().forEach(p -> marks.put(p, new Marks(FileFilter.isRepo(p), FileFilter.isProject(p))));
+                javafx.application.Platform.runLater(this::reload);
+            } finally { marking.remove(ws.dir()); }
+        });
     }
 
     final java.util.Map<Path, Long> refreshed = new java.util.HashMap<>();

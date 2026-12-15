@@ -37,6 +37,7 @@ final class FilePane {
         for (var b : List.of(repos, projects, editable, open, recent, folders)) b.selectedProperty().subscribe(x -> reload());
         buttons.setPadding(new javafx.geometry.Insets(2, 0, 2, 0));
         node = Section.pane(Section.header("Files"), buttons, filter, tree);
+        Section.collapsible(node, "files", w);
         node.getStyleClass().add("np-p-files");
     }
 
@@ -52,6 +53,37 @@ final class FilePane {
     FileFilter buttonsNow() {
         return new FileFilter(repos.isSelected(), projects.isSelected(), editable.isSelected(), open.isSelected(), recent.isSelected(), folders.isSelected());
     }
+
+    private Path wanted;
+
+    /** Selects this file in the tree, opening the folders on the way. A folder still being read (a shared drive) is taken up again when its listing arrives. */
+    void reveal(Path p) {
+        wanted = p.toAbsolutePath().normalize();
+        if (tree.getRoot() == null || root == null || !wanted.startsWith(Path.of(root).toAbsolutePath().normalize())) return;
+        var item = tree.getRoot();
+        while (!item.getValue().toAbsolutePath().normalize().equals(wanted)) {
+            item.setExpanded(true);
+            var next = item.getChildren().stream().filter(c -> wanted.startsWith(c.getValue().toAbsolutePath().normalize())).findFirst().orElse(null);
+            if (next == null) { whenRead(item); return; }
+            item = next;
+        }
+        tree.getSelectionModel().select(item);
+        tree.scrollTo(Math.max(0, tree.getRow(item) - 3));
+    }
+
+    private void whenRead(TreeItem<Path> item) {
+        if (!Slow.is(item.getValue())) return;
+        var target = wanted;
+        item.getChildren().addListener(new javafx.collections.ListChangeListener<TreeItem<Path>>() {
+            @Override public void onChanged(Change<? extends TreeItem<Path>> c) {
+                item.getChildren().removeListener(this);
+                Platform.runLater(() -> { if (target.equals(wanted)) reveal(target); });
+            }
+        });
+    }
+
+    /** After the tree was built anew: back to the file on screen. */
+    private void revealActive() { if (w.active.get() != null) reveal(w.active.get().path); }
 
     void openSelected() {
         var item = tree.getSelectionModel().getSelectedItem();
@@ -81,10 +113,10 @@ final class FilePane {
         var match = Filter.of(filter).test();
         var openNow = new java.util.HashSet<Path>();
         nav.openFiles().forEach(p -> openNow.add(p.toAbsolutePath().normalize()));
-        if (!f.any() && !regex) { tree.setRoot(new FileTreeItem(dir)); tree.getRoot().setExpanded(true); return; }
+        if (!f.any() && !regex) { tree.setRoot(new FileTreeItem(dir)); tree.getRoot().setExpanded(true); revealActive(); return; }
         Thread.ofVirtual().start(() -> {
             var found = FilteredFiles.build(dir, f, match, regex, openNow);
-            Platform.runLater(() -> { if (gen == generation) tree.setRoot(found); });
+            Platform.runLater(() -> { if (gen == generation) { tree.setRoot(found); revealActive(); } });
         });
     }
 }

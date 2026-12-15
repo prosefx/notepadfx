@@ -59,6 +59,7 @@ public final class Windows {
     }
 
     static MainWindow open(WindowState ws) {
+        if (ws.colour() == null) ws.colour(WindowLabel.unused(ALL.stream().map(x -> x.state.colour()).toList()));
         var w = new MainWindow(ws);
         ALL.add(w);
         w.show();

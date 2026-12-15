@@ -72,7 +72,7 @@ final class EditorArea {
         }
     }
 
-    void title() { w.stage.setTitle(shown == null ? "notepadfx" : Titles.of(w, shown)); }
+    void title() { w.stage.setTitle(w.labelled(shown == null ? "notepadfx" : Titles.of(w, shown))); }
 
     Double fileZoom(Doc d) { return d == null ? null : Windows.session.zooms().get(d.path.toString()); }
 

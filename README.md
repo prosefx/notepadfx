@@ -10,6 +10,9 @@ A fast markdown and text editor for the desktop, in JavaFX.
 - Vertical tabs grouped by project (the nearest `prp/proj.json`, else the folder), the whole file name wrapped, a PRP shown by its number with its own files hanging under it, groups and tabs that can be dragged and folded, and a cross on a group that closes its tabs. Project icons come from proj's icon cache. The Files pane shows every file and folder, with buttons above the regex box that narrow it (git repositories, proj projects, what notepadfx can edit, open files, changed in the last week, folders only). A setting puts the outline under the open files, in one column, for more width.
 - Files are made from the New file box: a numbered scratch tab (the Notepad habit; nothing to name until you save it with F2), today's journal, or a named file in a folder. The tab menu makes a file beside this one or in this PRP, renames it and changes its extension.
 - An outline of the open file (headings, bullets and paragraphs) that wraps long entries and follows the caret.
+- Every pane folds to its title (click the title or the arrow beside it) and unfolds to the height it had. The workspace, the project, the files tree and the list of open files all follow the file on screen, which glows in the list. Buttons in the Workspaces and Projects panes hide whatever has no file open, or show only git repositories, proj projects, or one kind of workspace.
+- Each window has its own colour, on its taskbar icon and along its edges, and can be given a name, which then comes first in its title (Ctrl+Shift+L, or Settings).
+- Saving never replaces a newer file unasked: when the text on disk is not the text that was opened, both are shown as a line diff, to keep one or the other.
 - Several windows in one process. Launching notepadfx again opens a new window in the running process; a tab can be dragged out into its own window, or between windows.
 - Keyboard first: every action is on a function key, and the legend along the bottom is clickable.
 - Light and dark themes.
@@ -24,7 +27,7 @@ A workspace on a shared drive or a network share is marked slow, by its path (`S
 
 ## Keys
 
-F1 settings, F2 save, F3 dictate (start, pause, resume), F4 close tab, F5 refresh, F6 next pane, F7 files panes, Shift+F7 spelling and grammar (on, then next issue), F8 outline, F9 read aloud from the caret or the selection, Shift+F9 move tab to a new window, F10 new window, F11 theme, F12 open, Shift+F12 recent files. Shift+F5 and Shift+F6 jump to the previous and next `>>` comment. Shift+F1 opens today's journal, Shift+F2 and Shift+F3 step to the day before and after. Shift+F4 locks or unlocks the open file (see below). Ctrl+R (or Shift+F8) reviews the changes suggested after a dictation. Esc stops reading or dictation. Ctrl+Tab and Ctrl+PageUp/PageDown move between tabs.
+F1 settings, F2 save, F3 dictate (start, pause, resume), F4 close tab, F5 refresh, F6 next pane, F7 files panes, Shift+F7 spelling and grammar (on, then next issue), F8 outline, F9 read aloud from the caret or the selection, Shift+F9 move tab to a new window, F10 new window (Ctrl+Shift+N too), Ctrl+N new file, F11 theme, F12 open, Shift+F12 recent files. Shift+F5 and Shift+F6 jump to the previous and next `>>` comment. Shift+F1 opens today's journal, Shift+F2 and Shift+F3 step to the day before and after. Shift+F4 locks or unlocks the open file (see below). Ctrl+R (or Shift+F8) reviews the changes suggested after a dictation. Esc stops reading or dictation. Ctrl+Tab and Ctrl+PageUp/PageDown move between tabs.
 
 ## Daily journal
 

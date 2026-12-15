@@ -52,7 +52,7 @@ final class NavPanel {
         node.setOrientation(Orientation.VERTICAL);
         node.getItems().setAll(workspaces.node, projects.node, files.node);
         var at = w.state.navSplit();
-        node.setDividerPositions(at != null && at.size() == 2 ? new double[]{at.get(0), at.get(1)} : new double[]{0.32, 0.58});
+        Section.positions(node, at != null && at.size() == 2 ? new double[]{at.get(0), at.get(1)} : new double[]{0.32, 0.58});
         node.getStyleClass().add("np-nav");
         node.setMinWidth(160);
     }
@@ -89,13 +89,18 @@ final class NavPanel {
         var proj = WorkspaceCatalog.projects(ws, open, fxtermTemp()).stream().filter(x -> p.toAbsolutePath().normalize().startsWith(x.dir())).findFirst().orElse(null);
         var wsNow = base.toString();
         var projNow = proj == null ? null : proj.dir().toString();
-        if (wsNow.equals(w.state.workspace()) && java.util.Objects.equals(projNow, w.state.project())) return;
-        w.state.workspace(wsNow).project(projNow);
-        workspaces.reload();
-        projects.reload();
+        if (!(wsNow.equals(w.state.workspace()) && java.util.Objects.equals(projNow, w.state.project()))) {
+            w.state.workspace(wsNow).project(projNow);
+            workspaces.reload();
+            projects.reload();
+            if (!java.util.Objects.equals(projNow, files.root)) files.show(projNow); // the project may be filtered out of its list
+        }
+        files.reveal(p);
     }
 
     void refresh() {
+        WsInfo.KNOWN.clear();
+        projects.marks.clear();
         refreshCatalog(true);
         workspaces.reload();
         projects.reload();

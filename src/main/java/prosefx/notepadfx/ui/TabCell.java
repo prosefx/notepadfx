@@ -2,12 +2,20 @@ package prosefx.notepadfx.ui;
 
 import prosefx.notepadfx.doc.*;
 import java.util.*;
+import javafx.animation.*;
+import javafx.beans.value.*;
+import javafx.css.PseudoClass;
 import javafx.scene.control.*;
+import javafx.scene.effect.*;
 import javafx.scene.input.*;
+import javafx.scene.paint.Color;
+import javafx.util.Duration;
 
 /** One line of the tab list: a project's header, an open file, or a PRP that is not open. Files and headers can be dragged; headers fold on a click. */
 final class TabCell extends ListCell<TabRow> {
+    static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("active");
     final TabStrip strip;
+    final ChangeListener<Doc> onActive = (o, was, now) -> showActive(true);
 
     TabCell(TabStrip strip) {
         this.strip = strip;
@@ -18,6 +26,7 @@ final class TabCell extends ListCell<TabRow> {
         setOnDragDropped(this::dropped);
         setOnDragDone(this::dragDone);
         setOnMouseClicked(this::clicked);
+        strip.w.active.addListener(new WeakChangeListener<>(onActive));
         setOnContextMenuRequested(e -> {
             var menu = switch (getItem()) {
                 case TabRow.Tab t -> Docs.find(t.path()).map(d -> TabMenu.of(strip.w, d)).orElse(null);
@@ -27,6 +36,20 @@ final class TabCell extends ListCell<TabRow> {
             };
             if (menu != null) { menu.show(this, e.getScreenX(), e.getScreenY()); e.consume(); }
         });
+    }
+
+    /** The file on screen keeps a glow in the list, wherever the selection is, and flashes brighter for a moment when it becomes the one on screen. */
+    void showActive(boolean changed) {
+        var a = strip.w.active.get();
+        var on = a != null && getItem() instanceof TabRow.Tab t && t.path().equals(a.path);
+        pseudoClassStateChanged(ACTIVE, on);
+        if (!on) { setEffect(null); return; }
+        var accent = Color.web("light".equals(Windows.theme()) ? "#0d9488" : "#2dd4bf");
+        var glow = new DropShadow(BlurType.GAUSSIAN, accent, 8, 0.3, 0, 0);
+        setEffect(glow);
+        if (changed) new Timeline(
+            new KeyFrame(Duration.ZERO, new KeyValue(glow.radiusProperty(), 24), new KeyValue(glow.spreadProperty(), 0.7)),
+            new KeyFrame(Duration.millis(700), new KeyValue(glow.radiusProperty(), 8), new KeyValue(glow.spreadProperty(), 0.3))).play();
     }
 
     void clicked(MouseEvent e) {
@@ -100,6 +123,7 @@ final class TabCell extends ListCell<TabRow> {
     @Override
     protected void updateItem(TabRow row, boolean empty) {
         super.updateItem(row, empty);
+        showActive(false);
         setTooltip(null);
         setStyle(null);
         if (empty || row == null) { setGraphic(null); return; }

@@ -14,6 +14,9 @@ final class WorkspacePane {
     final MainWindow w;
     final NavPanel nav;
     final ListView<Object> list = new ListView<>();
+    final TextField filter = Section.filter("Filter workspaces (regex)");
+    final ToggleButton openOnly;
+    final Map<WorkspaceCatalog.Kind, ToggleButton> kinds = new EnumMap<>(WorkspaceCatalog.Kind.class);
     final VBox node;
     boolean quiet;
     /** Kept so that close() can take it off the app-wide list again: it held every closed window, with its documents and editors. */
@@ -29,7 +32,17 @@ final class WorkspacePane {
         list.getSelectionModel().selectedItemProperty().subscribe(this::chosen);
         list.setContextMenu(FileMenu.forWorkspaces(w, this));
         Workspaces.LIST.addListener(onList);
-        node = Section.pane(Section.header("Workspaces", Section.tool("+", "Add a workspace folder", this::add)), list);
+        openOnly = Section.kept(w, "ws-open", "Open", "Only workspaces that have files open in this window", this::reload);
+        kinds.put(WorkspaceCatalog.Kind.CODING, Section.kept(w, "ws-coding", "Coding", "Coding workspaces (with others of these three: any of them)", this::reload));
+        kinds.put(WorkspaceCatalog.Kind.OFFICE, Section.kept(w, "ws-office", "Office", "Office workspaces", this::reload));
+        kinds.put(WorkspaceCatalog.Kind.JOURNAL, Section.kept(w, "ws-journal", "Notes", "Journals and scratchpads", this::reload));
+        var buttons = new FlowPane(3, 3, openOnly);
+        buttons.getChildren().addAll(kinds.values());
+        buttons.setPadding(new javafx.geometry.Insets(2, 0, 2, 0));
+        filter.textProperty().subscribe(t -> reload());
+        filter.setOnKeyPressed(e -> { if (e.getCode() == javafx.scene.input.KeyCode.DOWN) { list.requestFocus(); list.getSelectionModel().selectFirst(); } });
+        node = Section.pane(Section.header("Workspaces", Section.tool("+", "Add a workspace folder", this::add)), buttons, filter, list);
+        Section.collapsible(node, "workspaces", w);
         node.getStyleClass().add("np-p-ws");
         reload();
     }
@@ -50,7 +63,10 @@ final class WorkspacePane {
     void reload() {
         var rows = new ArrayList<Object>();
         WorkspaceCatalog.Kind last = null;
+        var match = Filter.of(filter).test();
+        var anyKind = kinds.values().stream().anyMatch(ToggleButton::isSelected);
         for (var ws : nav.catalog()) {
+            if (openOnly.isSelected() && ws.open() == 0 || anyKind && !kinds.get(ws.kind()).isSelected() || !match.test(ws.name())) continue;
             if (ws.kind() != last) { rows.add(new Band(ws.kind().band, ws.kind())); last = ws.kind(); }
             rows.add(ws);
         }
